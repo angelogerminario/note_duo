@@ -46,6 +46,14 @@ void main() {
     }
   });
 
+  test('a vault opens after the system emptied the caches', () async {
+    final record = await host.createBuiltIn('Notes');
+    await Directory(dirs.caches).delete(recursive: true);
+    final session = await openAndScan(record);
+    expect(await File(dirs.indexPath(record.id)).exists(), isTrue);
+    await session.close();
+  });
+
   test('opening a built-in vault bootstraps it; its index lives in Caches, not in the vault', () async {
     final record = await host.createBuiltIn('Notes');
     final root = '${dirs.documents}/Notes';

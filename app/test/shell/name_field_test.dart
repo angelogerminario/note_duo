@@ -52,6 +52,19 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a name typed and the page closed at once: the note has it', (tester) async {
+    await pumpNoteDuo(tester, await hostWith(_notes), alphaOpen(), size: _phone);
+    await newFromHome(tester, 'note');
+    await _relisted(tester);
+    await tester.enterText(_edit(title), 'Groceries');
+    await tester.binding.handlePopRoute();
+    await _relisted(tester);
+    expect(title, findsNothing);
+    expect(await _exists(tester, 'Groceries.md'), isTrue);
+    expect(await _exists(tester, 'Untitled.md'), isFalse);
+    await closeApp(tester);
+  });
+
   testWidgets('a new note left without a name stays Untitled', (tester) async {
     await pumpNoteDuo(tester, await hostWith(_notes), alphaOpen(), size: _phone);
     await newFromHome(tester, 'note');

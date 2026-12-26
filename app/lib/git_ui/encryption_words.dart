@@ -3,6 +3,7 @@ import 'package:sync/sync.dart' show VaultKeyUntested, WrongVaultKey;
 
 import '../platform/file_dialogs.dart';
 import '../platform/system_words.dart';
+import '../services/git/vault_keys.dart' show VaultKeyNotKept;
 import 'git_words.dart';
 
 // What the encryption screens say.
@@ -20,6 +21,7 @@ String describeKeyError(Object error) => switch (error) {
   WrongWordCount() => 'A recovery phrase has 24 words.',
   UnknownWords() => 'Some words aren’t in the word list.',
   BadChecksum() => 'The words don’t form a recovery phrase. Check for a wrong word or the order.',
+  VaultKeyNotKept() => 'The key couldn’t be saved on this device.',
   FileDialogUnavailable(:final message) => message,
   _ => describeGitError(error),
 };

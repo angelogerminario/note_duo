@@ -68,7 +68,8 @@ class EncryptionExplained extends StatelessWidget {
               FLucideIcons.search,
               'Search keeps the text of your notes in Note Duo’s own folder on this ${words.deviceName}, not encrypted.',
             ),
-          if (!words.isDesktop)
+          // Android has no such protection for single files.
+          if (words.platform == TargetPlatform.iOS)
             (
               FLucideIcons.smartphone,
               'While this ${words.deviceName} is locked, the vault’s files can’t be read.',

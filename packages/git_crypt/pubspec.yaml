@@ -8,6 +8,9 @@ environment:
 
 dependencies:
   crypto: ^3.0.8
+  ffi: ^2.1.0
+  # Android's AES is Java's.
+  jni: ^1.2.1
   pointycastle: ^4.0.0
 
 dev_dependencies:

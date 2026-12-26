@@ -81,6 +81,8 @@ final class LocalVaultHost implements VaultHost {
               readOnly: resolved.isReadOnly,
             );
       final config = resolved.isReadOnly ? await _readConfig(vault) : await vault.bootstrap();
+      // A device short of space empties the caches while the app runs (internal 1946).
+      await File(dirs.indexPath(resolved.id)).parent.create(recursive: true);
       index = await _openIndex(dirs.indexPath(resolved.id));
       final indexer = VaultIndexer(vault, index);
       final settings = resolved.kind == VaultKind.git ? await GitVaultSettings.load(root) : null;

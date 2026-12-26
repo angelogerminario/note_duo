@@ -1,9 +1,9 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:pointycastle/export.dart';
 
+import 'aes/aes_ctr.dart';
+import 'aes/dart_aes.dart';
 import 'bytes.dart';
 import 'key.dart';
 
@@ -15,7 +15,7 @@ import 'key.dart';
 // thing it reveals is that two files are identical). Decrypting recomputes the HMAC and
 // compares it with the nonce, so a modified file is refused rather than shown.
 // Synchronous on purpose: git_dart's filter drivers are synchronous callbacks. Big files belong
-// off the UI isolate.
+// off the UI isolate. The AES is the system's own where it has one (aes/, internal 1948).
 
 enum GitCryptFailure {
   /// The HMAC doesn't match: wrong key, or the file was changed.
@@ -59,6 +59,9 @@ abstract final class GitCrypt {
     return true;
   }
 
+  /// Whether files go through the system's AES here (else Dart's).
+  static bool get usesSystemAes => _system != null;
+
   static Uint8List encrypt(List<int> plaintext, GitCryptKey key) {
     if (plaintext.length > maxPlaintextLength) throw const GitCryptException(GitCryptFailure.tooLarge);
     final nonce = _mac(plaintext, key);
@@ -96,25 +99,23 @@ abstract final class GitCrypt {
   static List<int> _mac(List<int> plaintext, GitCryptKey key) =>
       Hmac(sha1, key.hmacKey).convert(plaintext).bytes.sublist(0, nonceLength);
 
-  /// AES-256-CTR of `input[from…]` into `out[at…]`: block i is encrypted `nonce · i` (big-endian),
-  /// XORed with the input.
+  /// AES-256-CTR of `input[from…]` into `out[at…]`, by the system's AES or Dart's.
   static void _ctr(List<int> input, int from, Uint8List key, List<int> nonce, Uint8List out, int at) {
-    final length = input.length - from;
-    if (length <= 0) return;
-    final aes = AESEngine()..init(true, KeyParameter(key));
-    final counter = Uint8List(16)..setRange(0, nonceLength, nonce);
-    final stream = Uint8List(16);
-    for (var block = 0, offset = 0; offset < length; block++, offset += 16) {
-      counter
-        ..[12] = block >> 24 & 0xFF
-        ..[13] = block >> 16 & 0xFF
-        ..[14] = block >> 8 & 0xFF
-        ..[15] = block & 0xFF;
-      aes.processBlock(counter, 0, stream, 0);
-      final n = math.min(16, length - offset);
-      for (var i = 0; i < n; i++) {
-        out[at + offset + i] = input[from + offset + i] ^ stream[i];
+    final data = Uint8List.sublistView(out, at), start = Uint8List.fromList(nonce);
+    data.setRange(0, data.length, input, from);
+    // Few bytes aren't worth asking the system.
+    final aes = data.length < 256 ? null : _system;
+    if (aes != null) {
+      try {
+        return aes.apply(key, start, data);
+      } on Object {
+        // Partly done, maybe: from the start, by Dart's.
+        data.setRange(0, data.length, input, from);
       }
     }
+    const DartAes().apply(key, start, data);
   }
 }
+
+/// Each isolate finds its own.
+final AesCtr? _system = systemAes();

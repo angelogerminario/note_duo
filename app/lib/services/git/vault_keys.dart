@@ -88,21 +88,16 @@ final class KeychainVaultKeyStore implements VaultKeyStore {
   @override
   Future<void> save(VaultKeyRecord record) async {
     final value = VaultKeyCodec.encode(record);
-    // Written over the one before, never deleted first: a write that fails leaves that one.
+    // Written over the one before, and nothing is deleted: a delete takes the synced item and the
+    // device's own together on iOS, and on Android, Windows and Linux they are one (internal 1942).
     try {
       await _synced.write(key: record.fingerprint, value: value);
     } on PlatformException {
       await _local.write(key: record.fingerprint, value: value);
       await _list(add: record.fingerprint);
-      return;
     }
-    // One copy only: the synced one.
-    try {
-      await _local.delete(key: record.fingerprint);
-    } on PlatformException {
-      // Not there.
-    }
-    await _list(remove: record.fingerprint);
+    // Files are encrypted with it next: it must be there.
+    if (await byFingerprint(record.fingerprint) != record) throw const VaultKeyNotKept();
   }
 
   @override
@@ -139,6 +134,11 @@ final class KeychainVaultKeyStore implements VaultKeyStore {
       // See above.
     }
   }
+}
+
+/// A key written to the device's secure storage isn't there when read back.
+final class VaultKeyNotKept implements Exception {
+  const VaultKeyNotKept();
 }
 
 /// A key record as an earlier version of Note Duo keeps it in the Keychain (data as base64,

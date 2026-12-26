@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoAdaptiveTextSelectionToolbar, cupertinoTextSelectionHandleControls;
 import 'package:duo_ui/duo_ui.dart' show DuoTokensContext, FBuildContext, FTappable, TouchContext;
@@ -6,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vault/vault.dart';
 
-import '../features/library/library_operations.dart' show runFileAction;
+import '../features/library/library_operations.dart' show runFileAction, showFileError;
 import '../services/services.dart';
 import '../workspace/workspace.dart';
 
@@ -41,6 +43,11 @@ class _NameFieldState extends ConsumerState<NameField>
   /// One line's: a field (else its words), from a tap until it is left.
   bool _editing = false;
 
+  /// Focused, what is typed not written yet: a page closed meanwhile writes it (internal 1947).
+  bool _unsaved = false;
+  NoteActions? _actions;
+  late BuildContext _app;
+
   @override
   final editableTextKey = GlobalKey<EditableTextState>();
 
@@ -54,6 +61,7 @@ class _NameFieldState extends ConsumerState<NameField>
   void initState() {
     super.initState();
     _focus.addListener(() {
+      if (_focus.hasFocus) _unsaved = true;
       if (_focus.hasFocus || !mounted) return;
       if (_editing) setState(() => _editing = false);
       _commit();
@@ -65,13 +73,23 @@ class _NameFieldState extends ConsumerState<NameField>
   void didUpdateWidget(NameField old) {
     super.didUpdateWidget(old);
     if (old.path != widget.path) {
-      if (!_focus.hasFocus) _text.text = widget.path.stem;
+      // Another note in its place while its name was typed.
+      if (_unsaved) unawaited(_commitClosed(_actions, _app, old.path, _text.text.trim()));
+      _unsaved = _focus.hasFocus;
+      _text.text = widget.path.stem;
       WidgetsBinding.instance.addPostFrameCallback((_) => _takeAsk());
     }
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _app = Navigator.of(context, rootNavigator: true).context;
+  }
+
+  @override
   void dispose() {
+    if (_unsaved) unawaited(_commitClosed(_actions, _app, widget.path, _text.text.trim()));
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -94,8 +112,24 @@ class _NameFieldState extends ConsumerState<NameField>
     _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
   }
 
+  /// [_commit] for a page that is gone (the back button closes it before the focus leaves).
+  static Future<void> _commitClosed(
+    NoteActions? actions,
+    BuildContext app,
+    VaultPath was,
+    String name,
+  ) async {
+    if (actions == null || !actions.canWrite || name.isEmpty || name == was.stem) return;
+    try {
+      if (await actions.session.vault.exists(was)) await actions.rename(was, name);
+    } on Object catch (e) {
+      if (app.mounted) showFileError(app, describeFileError(e));
+    }
+  }
+
   /// The name typed, written: the file renamed (an error says why and the name comes back).
   Future<void> _commit() async {
+    _unsaved = false;
     final name = _text.text.trim(), was = widget.path;
     if (name.isEmpty || name == was.stem) {
       _text.text = was.stem;
@@ -127,8 +161,16 @@ class _NameFieldState extends ConsumerState<NameField>
       if (asked == widget.path) _takeAsk();
     });
     final style = widget.style ?? DefaultTextStyle.of(context).style;
-    final writable = ref.watch(noteActionsProvider.select((a) => a?.canWrite ?? false));
-    if (!writable) return Text(widget.path.stem, style: style, maxLines: widget.maxLines, overflow: widget.maxLines == null ? null : .ellipsis);
+    _actions = ref.watch(noteActionsProvider);
+    final writable = _actions?.canWrite ?? false;
+    if (!writable) {
+      return Text(
+        widget.path.stem,
+        style: style,
+        maxLines: widget.maxLines,
+        overflow: widget.maxLines == null ? null : .ellipsis,
+      );
+    }
     if (widget.maxLines == 1 && !_editing) {
       return FTappable(
         onPress: _edit,

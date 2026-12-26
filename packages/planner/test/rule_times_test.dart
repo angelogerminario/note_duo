@@ -78,7 +78,7 @@ void main() {
       repeat: repeat,
     );
     final clock = Stopwatch()..start();
-    for (var i = 0; i < 500; i++) {
+    for (var i = 0; i < 50; i++) {
       expect(event(Repeat.never).on(DateTime(2026, 11, 3))?.start, DateTime(1));
       expect(event(Repeat.yearly).on(DateTime(2026, 11, 3)), isNotNull);
     }

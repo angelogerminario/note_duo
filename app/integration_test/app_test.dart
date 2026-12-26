@@ -28,6 +28,7 @@ import 'flows/split.dart' as split;
 import 'flows/table.dart' as table;
 import 'flows/todo.dart' as todo;
 import 'flows/toolbar.dart' as toolbar;
+import 'flows/vault_keys.dart' as vault_keys;
 import 'flows/walk.dart' as walk;
 import 'flows/workspace.dart' as workspace;
 
@@ -51,6 +52,7 @@ void main() {
   group('table', table.main);
   group('elements', elements.main);
   group('toolbar', toolbar.main);
+  group('vault_keys', vault_keys.main);
   group('menu_keyboard', menu_keyboard.main);
   group('canvas', canvas.main);
   // What only a device does: Vision, PDFium, audio, the web view, notifications.

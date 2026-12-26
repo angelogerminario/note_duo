@@ -14,7 +14,7 @@ import 'package:note_duo/services/git/vault_keys.dart';
 /// (errSecParam, -50: what a file-based keychain answers).
 final class _LoginKeychain extends Fake implements FlutterSecureStorage {
   final items = <String, String>{};
-  bool full = false;
+  bool full = false, forgets = false;
 
   @override
   Future<String?> read({
@@ -39,6 +39,7 @@ final class _LoginKeychain extends Fake implements FlutterSecureStorage {
     WindowsOptions? wOptions,
   }) async {
     if (full) throw PlatformException(code: 'full');
+    if (forgets) return;
     value == null ? items.remove(key) : items[key] = value;
   }
 
@@ -142,6 +143,22 @@ void main() {
   test('anything else under the service is skipped', () {
     expect(VaultKeyCodec.decode('not json'), isNull);
     expect(VaultKeyCodec.decode('{"origin":"keyFile","keyFile":"AAAA","created":0}'), isNull);
+  });
+
+  test('one storage for both kinds, as on Android: a saved key stays', () async {
+    final storage = _LoginKeychain();
+    final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+    await KeychainVaultKeyStore(synced: storage, local: storage).save(record);
+    expect(await KeychainVaultKeyStore(synced: storage, local: storage).byFingerprint(record.fingerprint), record);
+  });
+
+  test('a key the storage doesn’t keep is an error', () async {
+    final storage = _LoginKeychain()..forgets = true;
+    final store = KeychainVaultKeyStore(synced: storage, local: storage);
+    await expectLater(
+      store.save(VaultKeyRecord.fromPhrase(RecoveryPhrase.generate())),
+      throwsA(isA<VaultKeyNotKept>()),
+    );
   });
 
   group('a Mac build on the login keychain', () {
