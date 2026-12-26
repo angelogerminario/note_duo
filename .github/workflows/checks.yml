@@ -1,0 +1,47 @@
+# The checks on every push and pull request (internal 1254): the layer check, the analyzer and
+# every package's tests (scripts/test-core.sh), then the app's widget tests (scripts/test.sh).
+# The simulator's flows (scripts/test-ui.sh) stay on the Mac: they need an iOS simulator and
+# minutes a runner doesn't have. macOS runners, like the Mac the app is made on: zsh, Homebrew's git-crypt,
+# the same file system and fonts.
+name: checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: pin
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.pin.outputs.flutter }}
+          cache: true
+      # The git tests run the real git-crypt; without it they skip.
+      - run: brew install git-crypt
+      - run: scripts/test-core.sh
+
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: pin
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.pin.outputs.flutter }}
+          cache: true
+      # Every widget test, on as many test engines as the runner has cores (scripts/test.sh).
+      - run: scripts/test.sh --all --only-app

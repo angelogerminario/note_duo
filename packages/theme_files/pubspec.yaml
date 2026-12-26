@@ -1,0 +1,10 @@
+name: theme_files
+description: "Note Duo's theme documents: the JSON format, its colours and fonts, the built-in themes."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  test: ^1.26.0

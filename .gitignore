@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Dart / Flutter — every workspace member (app/.gitignore adds the app's own entries)
+.dart_tool/
+build/
+coverage/
+*.iml
+.idea/
+.vscode/
+
+# This machine's own settings (scripts/lib.sh)
+/scripts/local.env
+
+# Local scratch
+/tmp/
+
+# Compiled benchmarks
+*.exe

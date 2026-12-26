@@ -1,0 +1,15 @@
+name: pdf_ink
+description: "PDFs drawn and written on with PDFium: strokes as ink annotations (docs/formats/PDF.md)."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  ffi: ^2.1.0
+  json_canvas: any
+  pdfium_dart: ^0.2.5
+
+dev_dependencies:
+  test: ^1.26.0

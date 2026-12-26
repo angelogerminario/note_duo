@@ -1,0 +1,7 @@
+# Someone else's code, patched: it keeps its own style (no lints), so a diff against upstream stays readable.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+    invalid_use_of_internal_member: ignore
+  exclude:
+    - build/**

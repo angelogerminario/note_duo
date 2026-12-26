@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The release build drops pictures nothing in the code names: this one is named in Dart only
+     (lib/platform/notifications.dart). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notification" />

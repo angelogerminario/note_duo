@@ -1,0 +1,10 @@
+name: json_canvas
+description: "JSON Canvas codec (unknown keys kept), geometry, editing, the noteduo.ink model and 3-way merge."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  test: ^1.26.0

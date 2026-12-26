@@ -1,0 +1,15 @@
+name: planner
+description: "To-do and Calendar: To-do.md's lists, event notes in Full Calendar's format, repeats, holidays."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  obsidian_md: any
+  rrule: ^0.2.18
+  timezone: ^0.11.2
+
+dev_dependencies:
+  test: ^1.26.0

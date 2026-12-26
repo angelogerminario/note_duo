@@ -1,0 +1,21 @@
+name: xterm
+description: >-
+  Note Duo's patched copy of TerminalStudio's xterm.dart 4.0.0 (MIT): CHANGES.md says what differs and why.
+version: 4.0.0+duo.1
+homepage: https://github.com/TerminalStudio/xterm.dart
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  meta: ^1.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  fake_async: any
+  test: any

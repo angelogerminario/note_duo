@@ -1,0 +1,26 @@
+# What building and running Note Duo takes on Debian and Ubuntu (24.04 or later):
+#   sudo apt-get install $(grep -v '^#' app/linux/packages.txt)
+# To build: the compiler, GTK, the web view (WebKitGTK), the keyring (libsecret), audio (GStreamer).
+clang
+cmake
+ninja-build
+pkg-config
+libgtk-3-dev
+libwebkit2gtk-4.1-dev
+libsecret-1-dev
+libgstreamer1.0-dev
+libgstreamer-plugins-base1.0-dev
+# To pack it (scripts/package-linux.sh).
+dpkg-dev
+# To run, where the desktop doesn't have them: a keyring, the folder dialog's portal, sound (to
+# play, to record), the user's own folders' names.
+gnome-keyring
+xdg-desktop-portal-gtk
+gstreamer1.0-plugins-good
+gstreamer1.0-libav
+pulseaudio-utils
+ffmpeg
+xdg-user-dirs
+# For the packages' tests.
+git
+git-crypt

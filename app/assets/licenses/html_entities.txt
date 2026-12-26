@@ -1,0 +1,7 @@
+The table of HTML's named characters is made from the HTML standard's list
+(https://html.spec.whatwg.org/entities.json), its format changed.
+
+Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
+
+Licensed under the Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/).

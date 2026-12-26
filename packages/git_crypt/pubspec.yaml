@@ -1,0 +1,14 @@
+name: git_crypt
+description: "git-crypt compatible encryption: key file, AES-CTR + HMAC blobs, BIP39 recovery phrase."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  crypto: ^3.0.8
+  pointycastle: ^4.0.0
+
+dev_dependencies:
+  test: ^1.26.0

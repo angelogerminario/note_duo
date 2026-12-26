@@ -1,0 +1,22 @@
+// Application-level settings for the Runner target.
+//
+// This may be replaced with something auto-generated from metadata (e.g., pubspec.yaml) in the
+// future. If not, the values below would default to using the project name when this becomes a
+// 'flutter create' template.
+
+// The application's name. By default this is also the title of the Flutter window.
+PRODUCT_NAME = Note Duo
+
+// The application's bundle identifier
+PRODUCT_BUNDLE_IDENTIFIER = com.angelogerminario.noteduo
+
+// The copyright displayed in application information
+PRODUCT_COPYRIGHT = Copyright © 2026 Angelo Germinario. GNU AGPL 3.
+
+// Apple Development team: put your own here to build the app yourself
+DEVELOPMENT_TEAM =
+
+// Signed with the team's Apple Development certificate, not ad hoc (the project's "-"): the
+// login keychain trusts the app by its signature, which then stays the same from one build to
+// the next, so a new build no longer asks for the password.
+CODE_SIGN_IDENTITY = Apple Development

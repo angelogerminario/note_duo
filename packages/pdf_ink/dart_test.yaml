@@ -1,0 +1,2 @@
+# PDFium is one per process and not thread-safe: one test file at a time.
+concurrency: 1

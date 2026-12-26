@@ -1,0 +1,7 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"a5","w":420,"h":595,"style":"grid","rule":5,"tone":"cream"}},"x":0,"y":0,"width":420,"height":595},
+		{"id":"title","type":"text","text":"A5, squares, cream.","x":40,"y":40,"width":340,"height":110}
+	],
+	"edges":[]
+}

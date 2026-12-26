@@ -1,0 +1,20 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"a4","w":595,"h":842,"style":"lined","rule":7}},"x":0,"y":0,"width":595,"height":34616},
+		{"id":"title","type":"text","text":"40 pages to scroll.","x":40,"y":40,"width":420,"height":110},
+		{"id":"n0","type":"text","text":"Page 1","x":40,"y":180,"width":160,"height":60},
+		{"id":"n3","type":"text","text":"Page 4","x":40,"y":2778,"width":160,"height":60},
+		{"id":"n6","type":"text","text":"Page 7","x":40,"y":5376,"width":160,"height":60},
+		{"id":"n9","type":"text","text":"Page 10","x":40,"y":7974,"width":160,"height":60},
+		{"id":"n12","type":"text","text":"Page 13","x":40,"y":10572,"width":160,"height":60},
+		{"id":"n15","type":"text","text":"Page 16","x":40,"y":13170,"width":160,"height":60},
+		{"id":"n18","type":"text","text":"Page 19","x":40,"y":15768,"width":160,"height":60},
+		{"id":"n21","type":"text","text":"Page 22","x":40,"y":18366,"width":160,"height":60},
+		{"id":"n24","type":"text","text":"Page 25","x":40,"y":20964,"width":160,"height":60},
+		{"id":"n27","type":"text","text":"Page 28","x":40,"y":23562,"width":160,"height":60},
+		{"id":"n30","type":"text","text":"Page 31","x":40,"y":26160,"width":160,"height":60},
+		{"id":"n33","type":"text","text":"Page 34","x":40,"y":28758,"width":160,"height":60},
+		{"id":"n36","type":"text","text":"Page 37","x":40,"y":31356,"width":160,"height":60}
+	],
+	"edges":[]
+}

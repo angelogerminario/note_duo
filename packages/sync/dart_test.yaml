@@ -1,0 +1,3 @@
+tags:
+  # Real HTTPS against GitHub; off unless SYNC_NET or SYNC_REPO + SYNC_TOKEN are set.
+  network:

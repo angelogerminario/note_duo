@@ -1,0 +1,50 @@
+/// The app's core services as Riverpod providers (internal PLAN §5.2): the app's folders, the vault
+/// registry, the open vault (files + index in a worker isolate + indexer). Layer 0: the
+/// workspace, features and the shell read them; no UI here.
+library;
+
+export 'added_vault.dart';
+export 'app_build.dart';
+export 'app_directories.dart';
+export 'app_update.dart';
+export 'atomic_file.dart';
+export 'closed_vault_look.dart';
+export 'device_preferences.dart';
+export 'error_log.dart';
+export 'folder_looks.dart';
+export 'generated_notes.dart';
+export 'git/git_accounts.dart';
+export 'git/github_repos.dart';
+export 'git/github_sign_in.dart';
+export 'git/token_check.dart';
+export 'git/vault_keys.dart';
+export 'git/vault_repository.dart';
+export 'git/vault_sync.dart';
+export 'index_watch.dart';
+export 'kept_save.dart';
+export 'local_encryption.dart';
+export 'local_vault_host.dart';
+export 'note_actions.dart';
+export 'note_kinds.dart';
+export 'open_documents.dart';
+export 'open_vault.dart';
+export 'pdf_pages.dart';
+export 'readable_files.dart';
+export 'release_notes.dart';
+export 'release_text.dart';
+export 'save_failures.dart';
+export 'save_problems.dart';
+export 'search_line.dart';
+export 'vault_appearance.dart';
+export 'vault_fonts.dart';
+export 'vault_items.dart';
+export 'vault_lock.dart';
+export 'vault_protection.dart';
+export 'vault_record.dart';
+export 'vault_registry.dart';
+export 'vault_registry_store.dart';
+export 'vault_reveal.dart';
+export 'vault_session.dart';
+export 'vault_settings.dart';
+export 'vault_themes.dart';
+export 'web_fetch.dart';

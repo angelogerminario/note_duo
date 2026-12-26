@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Note Duo
+Comment=Notes, canvases, to-dos and a calendar in a folder of Markdown files
+Exec="@BUNDLE@/note_duo"
+Icon=@BUNDLE@/data/note_duo.png
+Categories=Office;
+Keywords=notes;markdown;canvas;calendar;
+StartupNotify=true
+StartupWMClass=com.angelogerminario.noteduo

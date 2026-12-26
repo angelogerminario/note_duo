@@ -1,0 +1,5 @@
+- [ ] Passport
+- [ ] Charger
+- [ ] Rain jacket
+- [ ] Swimming things
+- [x] Book: [[The Lighthouse Keeper]]

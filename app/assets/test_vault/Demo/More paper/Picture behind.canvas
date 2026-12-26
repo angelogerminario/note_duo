@@ -1,0 +1,7 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"a4","w":595,"h":842,"style":"image","image":"Demo/Files/Mountains.jpg"}},"x":0,"y":0,"width":595,"height":842},
+		{"id":"title","type":"text","text":"A picture as the paper.","x":40,"y":40,"width":420,"height":110}
+	],
+	"edges":[]
+}

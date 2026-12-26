@@ -1,0 +1,200 @@
+name: note_duo
+description: "Note Duo — Flutter app (iOS, iPadOS, macOS, Android, Windows, Linux)."
+publish_to: none
+version: 0.1.4+1  # build number is stamped at build time (scripts/build-app.sh)
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  # Pure-Dart core (packages/*).
+  git_crypt: any
+  json_canvas: any
+  obsidian_md: any
+  # To-do and Calendar's formats and logic (internal 894).
+  planner: any
+  study: any
+  # CalDAV accounts' calendars (iCloud, Fastmail, Nextcloud; internal 1127).
+  caldav: any
+  theme_files: any
+  # The components and theme engine on forui (packages/duo_ui): the app reaches forui only through it.
+  duo_ui: any
+  terminal_pty: any
+  sync: any
+  vault: any
+  vault_index: any
+  # Deep equality of JSON values (DevicePreferences ==).
+  collection: ^1.19.0
+  # Documents, Application Support and Caches folders.
+  path_provider: ^2.1.6
+  # The editor (internal EDITOR): a lazy list with extent estimation and jump-to-item, and the iOS
+  # selection handles and magnifier (Flutter's Cupertino library, imported with `show`).
+  super_sliver_list: ^0.4.1
+  cupertino_ui: ^1.1.7
+  # Opens web links from notes in the browser (internal PARITY M8).
+  url_launcher: ^6.3.3
+  re_highlight: ^0.0.3
+  flutter_math_fork: ^0.7.4
+  webview_flutter: ^4.14.1
+  # Web views on Windows (WebView2, drawn into a texture) and Linux (WebKitGTK, clipped to its
+  # place), behind webview_flutter through platform/desktop_web_views.dart (internal 1337; MIT).
+  # Each plugin is its own system's only: iOS, macOS and Android get nothing.
+  webview_all_linux: ^1.5.5
+  webview_all_windows: ^1.5.5
+  webview_flutter_platform_interface: ^2.15.1
+  webview_platform_interface: ^1.5.5
+  # A two-column table drawn as a chart (internal 1119; FILE_FORMATS.md, "Charts from tables").
+  fl_chart: ^1.3.2
+  # GitHub's mark (design/brand_marks.dart): forui's Lucide has no brand icons. Already in the
+  # lock through flutter_math_fork.
+  flutter_svg: ^2.5.0
+  stylet: ^0.1.4
+  flutter_secure_storage: ^11.2.0
+  # Key files: import (open) and export (save) on iOS and the Mac (internal 144).
+  file_picker: ^13.4.1
+  local_auth: ^3.0.2
+  local_auth_darwin: ^2.0.5
+  ipados_menu_bar: ^0.7.1
+  # A file page's Share button (the share sheet, the Mac's sharing picker; internal 458).
+  share_plus: ^13.3.1
+  # Recordings on a canvas (internal 561): both on all five systems.
+  record: ^7.2.0
+  audioplayers: ^6.8.1
+  # PDFium bundled for every platform (internal 657); pdf_ink drives it.
+  pdfium_flutter: ^0.2.3
+  pdf_ink: any
+  # The Calendar's hours (Day, 3 Days, Week: internal 723; MIT): it draws with Material, its
+  # theme made from forui's colours in features/calendar/kalender_material.dart only. Pre-1.0: the caret keeps 0.34.x.
+  kalender: ^0.34.0
+  # The device's time zone by its IANA name (internal 1130; Apache-2.0): a new CalDAV event's
+  # times are written in it. All five systems; behind platform/device_zone.dart.
+  flutter_timezone: ^5.1.1
+  image_picker: ^1.2.4
+  just_waveform: ^0.0.7
+  xterm: ^4.0.0
+  # Events' and to-dos' notifications, handed to the system ahead (internal 1290; BSD-3-Clause):
+  # Android, iOS, macOS and Windows (Linux can't schedule); behind platform/notifications.dart.
+  # Its times are the `timezone` package's.
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  # A video's page: iOS, the Mac, Android (BSD-3-Clause); Windows through video_player_win
+  # (BSD-3-Clause); Linux has none. Behind platform/video.dart.
+  video_player: ^2.14.1
+  video_player_win: ^3.3.2
+  # Scan a Document…: the system's scanner on iOS (VisionKit) and Android (ML Kit), to a PDF (MIT);
+  # behind platform/document_scanner.dart.
+  cunning_document_scanner: ^3.1.0
+  # A picture's EXIF data for its Info (internal 1832; MIT): pure Dart, reads JPEG, HEIC, TIFF, PNG and
+  # WebP from bytes. Only features/files/picture_exif.dart names it.
+  exif: ^3.3.0
+
+dev_dependencies:
+  # Only the tests name it; the app reaches it through duo_ui, which says which version and why.
+  forui: any
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  config:
+    # Plugins come through Swift Package Manager (CocoaPods only as Flutter's fallback for
+    # plugins without SPM support).
+    enable-swift-package-manager: true
+
+  # The developer option's test vault (services/test_vault.dart); one line per folder.
+  assets:
+    - assets/test_vault/
+    - assets/test_vault/Demo/
+    - assets/test_vault/Demo/Files/
+    - assets/test_vault/Demo/More paper/
+    - assets/test_vault/People/
+    - assets/test_vault/Projects/Duo/
+    - assets/test_vault/Projects/Garden/
+    - assets/test_vault/Reading/
+    - assets/test_vault/Recipes/
+    - assets/test_vault/Study/
+    - assets/test_vault/Travel/
+    - assets/mermaid/
+    # The notices of what is inside the app and isn't a package (bootstrap/licenses.dart lists them all).
+    - assets/licenses/
+    - assets/fonts/dm_sans/OFL.txt
+    - assets/fonts/fira_code/OFL.txt
+    - assets/fonts/geist_mono/OFL.txt
+    - assets/fonts/ibm_plex_mono/OFL.txt
+    - assets/fonts/jetbrains_mono/OFL.txt
+    - assets/fonts/libre_baskerville/OFL.txt
+    - assets/fonts/lora/OFL.txt
+    - assets/fonts/merriweather/OFL.txt
+    - assets/fonts/outfit/OFL.txt
+    - assets/fonts/source_serif_4/OFL.txt
+    # Every country's holidays, 2000–2060, from Python's `holidays` (MIT, its notice beside it;
+    # internal 910): decoded off the UI isolate (planner_data/holidays_data.dart).
+    - assets/holidays.txt.gz
+    - assets/holidays.LICENSE
+    # What About › What's New lists: `dart run tool/release_notes.dart` writes it from docs/releases/.
+    - assets/release_notes.json
+
+  # Code in notes and logs (internal FORUI F8): Geist Mono, shadcn/ui's mono (OFL); the text is forui's Inter.
+  # The themes' fonts (internal 1026; Google Fonts' files, SIL OFL, each licence beside it):
+  # variable fonts, one file per style (Flutter sets their weight axis from `fontWeight`);
+  # Source Serif 4's and DM Sans' width and optical size pinned to make them smaller (fonttools'
+  # instancer). Merriweather, Lora, Libre Baskerville and IBM Plex Mono are Google's files unchanged:
+  # their licence reserves the name for those. IBM Plex Mono only comes in fixed weights.
+  fonts:
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/geist_mono/GeistMono-Regular.otf
+        - asset: assets/fonts/geist_mono/GeistMono-Bold.otf
+          weight: 700
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/dm_sans/DMSans.ttf
+        - asset: assets/fonts/dm_sans/DMSans-Italic.ttf
+          style: italic
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/outfit/Outfit.ttf
+    - family: Libre Baskerville
+      fonts:
+        - asset: assets/fonts/libre_baskerville/LibreBaskerville.ttf
+        - asset: assets/fonts/libre_baskerville/LibreBaskerville-Italic.ttf
+          style: italic
+    - family: Merriweather
+      fonts:
+        - asset: assets/fonts/merriweather/Merriweather.ttf
+        - asset: assets/fonts/merriweather/Merriweather-Italic.ttf
+          style: italic
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/lora/Lora.ttf
+        - asset: assets/fonts/lora/Lora-Italic.ttf
+          style: italic
+    - family: Source Serif 4
+      fonts:
+        - asset: assets/fonts/source_serif_4/SourceSerif4.ttf
+        - asset: assets/fonts/source_serif_4/SourceSerif4-Italic.ttf
+          style: italic
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono.ttf
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Italic.ttf
+          style: italic
+    - family: Fira Code
+      fonts:
+        - asset: assets/fonts/fira_code/FiraCode.ttf
+    - family: IBM Plex Mono
+      fonts:
+        - asset: assets/fonts/ibm_plex_mono/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/ibm_plex_mono/IBMPlexMono-Italic.ttf
+          style: italic
+        - asset: assets/fonts/ibm_plex_mono/IBMPlexMono-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/ibm_plex_mono/IBMPlexMono-BoldItalic.ttf
+          weight: 700
+          style: italic

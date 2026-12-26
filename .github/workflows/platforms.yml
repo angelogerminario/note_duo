@@ -1,0 +1,88 @@
+# Windows and Linux (internal 1341): the app's build, every package's tests and the app's on each, beside
+# checks.yml's macOS ones. The builds are kept a week, to try on a machine of each kind: Windows,
+# unpack and start `note_duo`; Linux, a .deb and a .tar.gz.
+name: platforms
+
+# By hand, or when what only these systems build changes: their runners, the platform code, the
+# packages, the dependencies, this file and its scripts (internal 1341).
+on:
+  push:
+    paths:
+      - app/linux/**
+      - app/windows/**
+      - app/lib/platform/**
+      - app/pubspec.yaml
+      - packages/**
+      - pubspec.lock
+      - scripts/build-app.sh
+      - scripts/lib.sh
+      - scripts/package-linux.sh
+      - scripts/package-tests.sh
+      - .github/workflows/platforms.yml
+  pull_request:
+    paths:
+      - app/linux/**
+      - app/windows/**
+      - app/lib/platform/**
+      - app/pubspec.yaml
+      - packages/**
+      - pubspec.lock
+      - scripts/build-app.sh
+      - scripts/lib.sh
+      - scripts/package-linux.sh
+      - scripts/package-tests.sh
+      - .github/workflows/platforms.yml
+  workflow_dispatch:
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-latest has Visual Studio 2026, where the coroutine option local_auth_windows builds
+        # with (/await) is on its way out: 2022, with its ATL (flutter_secure_storage_windows).
+        # The .deb runs on the building system's libraries or newer: Ubuntu 24.04, not the latest.
+        include:
+          - { os: ubuntu-24.04, system: linux, bundle: app/build/linux/packages }
+          - { os: windows-2022, system: windows, bundle: app/build/windows/x64/runner/Release }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      # The tests compare files byte for byte: no CRLF on Windows.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - id: pin
+        run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.pin.outputs.flutter }}
+          cache: true
+      - if: matrix.system == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y $(grep -v '^#' app/linux/packages.txt)
+      - run: flutter pub get
+      # The app first: a test that only fails there shouldn't hide whether it builds.
+      - run: bash scripts/build-app.sh ${{ matrix.system }}
+      # Packed: an upload drops the bit that lets a program start.
+      - if: matrix.system == 'linux'
+        run: bash scripts/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: note-duo-${{ matrix.system }}
+          path: ${{ matrix.bundle }}
+          if-no-files-found: error
+          retention-days: 7
+      # Each kind of test even when the other fails: one run says all that is wrong.
+      - if: ${{ !cancelled() }}
+        run: bash scripts/package-tests.sh
+      - if: ${{ !cancelled() }}
+        working-directory: app
+        run: flutter test --reporter failures-only

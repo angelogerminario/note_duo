@@ -1,0 +1,16 @@
+name: vault_index
+description: "Vault index: links, backlinks, unlinked mentions, tags, tasks, full-text search and rename plans."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  obsidian_md: any
+  sqlite3: ^3.9.1
+  unorm_dart: ^0.3.3
+  vault: any
+
+dev_dependencies:
+  test: ^1.26.0

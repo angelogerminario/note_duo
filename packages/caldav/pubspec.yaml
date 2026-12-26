@@ -1,0 +1,13 @@
+name: caldav
+description: "Note Duo's CalDAV client: finds an account's calendars, reads their events, writes them back."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  xml: ^6.6.1
+
+dev_dependencies:
+  test: ^1.26.0

@@ -1,0 +1,7 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"letter","w":612,"h":792,"style":"blank"}},"x":0,"y":0,"width":612,"height":792},
+		{"id":"title","type":"text","text":"US Letter, blank.","x":40,"y":40,"width":420,"height":110}
+	],
+	"edges":[]
+}

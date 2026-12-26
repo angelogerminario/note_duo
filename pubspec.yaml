@@ -1,0 +1,28 @@
+# Pub workspace root (internal PLAN §5.1). One resolution and one pubspec.lock for every member.
+name: note_duo_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+workspace:
+  - app
+  - packages/obsidian_md
+  - packages/vault
+  - packages/vault_index
+  - packages/json_canvas
+  - packages/git_crypt
+  - packages/sync
+  - packages/pdf_ink
+  - packages/planner
+  - packages/study
+  - packages/theme_files
+  - packages/caldav
+  - packages/terminal_pty
+  - packages/duo_ui
+  - third_party/xterm
+  - tool/layer_check
+  - tool/test_runner
+
+dev_dependencies:
+  lints: ^6.0.0

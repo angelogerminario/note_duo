@@ -1,0 +1,13 @@
+name: terminal_pty
+description: "A shell on a terminal (macOS, Linux: a pseudo-terminal; Windows: ConPTY) through the system's own C functions: no native build."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  ffi: ^2.1.0
+
+dev_dependencies:
+  test: ^1.26.0

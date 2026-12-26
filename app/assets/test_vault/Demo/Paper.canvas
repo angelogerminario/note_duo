@@ -1,0 +1,7 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"a4","w":595,"h":842,"style":"lined","rule":7}},"x":0,"y":0,"width":595,"height":1708},
+		{"id":"title","type":"text","text":"# Paper\nWrite on the lines. A new page comes when you reach the last one.","x":40,"y":40,"width":420,"height":110}
+	],
+	"edges":[]
+}

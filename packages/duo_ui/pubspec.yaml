@@ -1,0 +1,21 @@
+name: duo_ui
+description: "Note Duo's components and theme engine on forui: the themes (theme_files), the app's widgets. Flutter and forui only: no Riverpod, no app types, no dart:io."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Pre-1.0: breaking changes come with 0.x minor releases, so 0.28.x only (internal 262).
+  forui: ^0.28.0
+  # iOS's page route for a screen pushed over another (screen_route.dart), imported with `show`.
+  cupertino_ui: ^1.1.7
+  theme_files: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

@@ -1,0 +1,10 @@
+name: layer_check
+description: "Checks the import layering of internal PLAN §5.3 (run by scripts/test-core.sh)."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  test: ^1.26.0

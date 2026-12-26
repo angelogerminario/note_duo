@@ -1,0 +1,11 @@
+analyzer:
+  exclude:
+    - build/**
+    - ios/**
+    - macos/**
+    - android/**
+    - linux/**
+    - windows/**
+include:
+  - package:flutter_lints/flutter.yaml
+  - ../analysis_options.yaml

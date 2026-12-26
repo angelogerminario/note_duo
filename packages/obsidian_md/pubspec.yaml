@@ -1,0 +1,11 @@
+name: obsidian_md
+description: "Obsidian-flavoured Markdown: block splitter, inline parser with UTF-16 source ranges, metadata and edit operations."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  path: ^1.9.0
+  test: ^1.26.0

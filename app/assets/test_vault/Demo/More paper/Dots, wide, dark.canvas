@@ -1,0 +1,7 @@
+{
+	"nodes":[
+		{"id":"pages","type":"group","label":"Pages","noteduo":{"pages":{"v":1,"size":"a4","w":842,"h":595,"style":"dots","rule":5,"tone":"dark"}},"x":0,"y":0,"width":842,"height":595},
+		{"id":"title","type":"text","text":"A4 on its side, dots, dark.","x":40,"y":40,"width":420,"height":110}
+	],
+	"edges":[]
+}
