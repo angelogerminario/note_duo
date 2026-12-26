@@ -98,7 +98,8 @@ final class FileFeedStore implements FeedStore {
   FileFeedStore(this.folder);
   final String folder;
 
-  File _file(String id) => File('$folder/$id.ics');
+  File _file(String id) =>
+      Subscription.isId(id) ? File('$folder/$id.ics') : throw ArgumentError.value(id, 'id', 'not a feed’s');
 
   @override
   Future<({String text, DateTime fetched})?> read(String id) async {

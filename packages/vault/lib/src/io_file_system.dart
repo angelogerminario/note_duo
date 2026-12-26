@@ -55,7 +55,9 @@ final class IoFileSystem implements FileSystem {
   static FsStat? _convert(FileStat s) => switch (s.type) {
         FileSystemEntityType.notFound => null,
         FileSystemEntityType.directory => FsStat(isFolder: true, modified: s.modified),
-        _ => FsStat(isFolder: false, modified: s.modified, size: s.size),
+        FileSystemEntityType.file => FsStat(isFolder: false, modified: s.modified, size: s.size),
+        // A pipe, a socket: reading one may never end.
+        _ => null,
       };
 
   @override
@@ -63,29 +65,39 @@ final class IoFileSystem implements FileSystem {
         final dir = Directory(await _find(path));
         if (!await dir.exists()) throw FsNotFound(path, 'not a folder');
         final out = <FsEntry>[];
+        _LinkTrail? trail;
         await for (final e in dir.list(followLinks: false)) {
           final name = listedName(e.path, windows: Platform.isWindows);
           final s = _convert(await FileStat.stat(e.path));
-          if (s != null && s.isFolder && e is Link && await _leadsBack(dir, e)) continue;
+          if (s != null && s.isFolder && e is Link && !await (trail ??= await _LinkTrail.to(root, dir.path)).mayFollow(e)) {
+            continue;
+          }
           if (s != null) out.add(FsEntry(name, s));
         }
         return out;
       });
 
-  /// Whether [link] points at the folder it is in or one around it: followed, it would show the
-  /// vault inside itself, over and over.
-  static Future<bool> _leadsBack(Directory folder, Link link) async {
-    final to = await link.resolveSymbolicLinks(), here = await folder.resolveSymbolicLinks();
-    final slash = Platform.pathSeparator;
-    return here == to || here.startsWith(to.endsWith(slash) ? to : '$to$slash');
-  }
-
   @override
   Future<Uint8List> read(String path) => _guard(path, () async {
         final at = await _find(path);
-        if (await FileSystemEntity.isDirectory(at)) throw FsFailure(path, 'is a folder');
+        final s = await FileStat.stat(at);
+        if (s.type == FileSystemEntityType.directory) throw FsFailure(path, 'is a folder');
+        // Also what dart:io says of a device (a link to `/dev/zero`), which it would read without end.
+        if (s.type == FileSystemEntityType.notFound) throw FsNotFound(path);
+        if (_convert(s) == null) throw FsFailure(path, 'not a file');
         return File(at).readAsBytes();
       });
+
+  @override
+  Future<bool> leadsOut(String path) async {
+    final at = await _find(path);
+    if (!await FileSystemEntity.isLink(at)) return false;
+    try {
+      return !_holds(await Directory(root).resolveSymbolicLinks(), await Link(at).resolveSymbolicLinks());
+    } on FileSystemException {
+      return true; // a link to nothing
+    }
+  }
 
   @override
   Future<void> write(String path, Uint8List bytes, {DateTime? modified}) => _guard(path, () async {
@@ -162,5 +174,42 @@ final class IoFileSystem implements FileSystem {
         FsErrorKind.other => FsFailure(path, message),
       };
     }
+  }
+}
+
+/// Whether the resolved path [inner] is [outer] or inside it.
+bool _holds(String outer, String inner) {
+  final slash = Platform.pathSeparator;
+  return inner == outer || inner.startsWith(outer.endsWith(slash) ? outer : '$outer$slash');
+}
+
+/// The folders on the way to a listed one, as they really are: a link back to any of them, followed,
+/// would show the vault inside itself, over and over.
+final class _LinkTrail {
+  _LinkTrail(this._folders, this._links);
+
+  /// Links followed one inside another. Folders full of links to each other would else show in every order.
+  static const _most = 3;
+
+  final List<String> _folders;
+  final int _links;
+
+  static Future<_LinkTrail> to(String root, String folder) async {
+    final folders = [await Directory(root).resolveSymbolicLinks()];
+    var links = 0;
+    final at = StringBuffer(root);
+    for (final part in folder.substring(root.length).split(Platform.isWindows ? RegExp(r'[/\\]') : '/')) {
+      if (part.isEmpty) continue;
+      at.write('/$part');
+      if (await FileSystemEntity.isLink('$at')) links++;
+      folders.add(await Directory('$at').resolveSymbolicLinks());
+    }
+    return _LinkTrail(folders, links);
+  }
+
+  Future<bool> mayFollow(Link link) async {
+    if (_links >= _most) return false;
+    final to = await link.resolveSymbolicLinks();
+    return !_folders.any((folder) => _holds(to, folder));
   }
 }

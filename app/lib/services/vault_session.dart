@@ -103,6 +103,10 @@ abstract interface class VaultHost {
   /// the test vault's files when [mockNotes] (the developer option), [look] kept as its look. Not opened.
   Future<VaultRecord> createBuiltIn(String name, {bool mockNotes = false, Map<String, Object?>? look});
 
+  /// Answers [VaultEncryptionChanged] for [record]: [keep] the encryption this device remembers, or take
+  /// what the folder says.
+  Future<void> settleEncryption(VaultRecord record, {required bool keep});
+
   bool get canPickFolder;
 
   /// The folder picker; null when cancelled. Not opened.
@@ -164,6 +168,7 @@ String describeVaultError(Object error) => switch (error) {
   VaultAccessDenied() => "Note Duo isn't allowed to read this folder.",
   VaultInvalidName(:final name) => fileNameProblem(name) ?? 'That name can’t be used.',
   VaultIoError(:final message) => message,
+  VaultEncryptionChanged() => 'This vault’s encryption was changed outside this device.',
   VaultLocked() => 'This vault is encrypted, and its key isn’t on this device.',
   _ => '$error',
 };

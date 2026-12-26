@@ -25,8 +25,14 @@ final class DesktopWebViewPlatform extends WebViewPlatform {
   PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) =>
       _Controller(
         params,
-        native.createPlatformWebViewController(const desktop.PlatformWebViewControllerCreationParams()),
+        native.createPlatformWebViewController(const desktop.PlatformWebViewControllerCreationParams())
+          ..setDownloadDelegate(_noDownloads).ignore(),
       );
+
+  /// A page in a card saves no files: WebView2 would put them in Downloads without a question.
+  static final _noDownloads = desktop.WebViewDownloadDelegate(
+    onDownloadRequest: (_) => const desktop.WebViewDownloadDecision.cancel(),
+  );
 
   @override
   PlatformNavigationDelegate createPlatformNavigationDelegate(

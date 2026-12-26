@@ -132,51 +132,82 @@ abstract final class GitVaultSetup {
   }) async {
     final refs = await branches(engine, request);
     final branch = request.branch ?? refs.defaultBranch ?? 'main';
-    final carried =
-        await _carryOverEncryption(folder, vault, keys) ?? await _startEncrypted(folder, request.encryptWith, keys);
-    var settings = request.settings(branch, encryptionKey: carried);
+    // Asked before anything is changed: is its key here?
+    await _localKey(folder, keys);
     final repo = engine.exists(folder)
         ? await engine.open(folder)
         : await engine.create(folder, branch: branch);
     try {
       await repo.setRemote(request.url, branch: branch);
+      String? remote;
       if (refs.refs.containsKey('refs/heads/$branch') &&
           await repo.fetch(credentials: request.credentials, progress: progress) != null) {
-        final remote = await repo.committedAttributes();
-        if (GitCryptFilter.mentionsGitCrypt(remote)) {
-          _carryAttributes(folder, remote!);
-          final record = carried == null ? await keys?.decrypting(await repo.storedSamples(limit: 5)) : null;
-          settings = request.settings(branch, encryptionKey: carried ?? record?.fingerprint);
-        }
+        remote = await repo.committedAttributes();
+      }
+      // The files are decrypted last: a network that fails before leaves the vault as it was.
+      final carried =
+          await _carryOverEncryption(folder, vault, keys) ?? await _startEncrypted(folder, request.encryptWith, keys);
+      var settings = request.settings(branch, encryptionKey: carried);
+      if (remote != null && GitCryptFilter.mentionsGitCrypt(remote)) {
+        _carryAttributes(folder, remote);
+        final record = carried == null ? await keys?.decrypting(await repo.storedSamples(limit: 5)) : null;
+        settings = request.settings(branch, encryptionKey: carried ?? record?.fingerprint);
       }
       await settings.save(folder);
+      return settings;
     } finally {
       await repo.close();
     }
-    return settings;
+  }
+
+  /// The mark of an encrypted local vault and its key; null for a plain one.
+  static Future<({VaultEncryptionMarker marker, VaultKeyRecord record})?> _localKey(
+      String folder, VaultKeyStore? keys) async {
+    final marker = await Vault.encryptionMarker(IoFileSystem(folder));
+    if (marker == null) return null;
+    final record = await keys?.byFingerprint(marker.keyFingerprint);
+    return record == null ? throw const VaultKeyMissing() : (marker: marker, record: record);
   }
 
   /// Decrypts an encrypted local vault in place and adds git-crypt's attributes; the key's
   /// fingerprint, or null for a plain vault.
   static Future<String?> _carryOverEncryption(String folder, Vault? vault, VaultKeyStore? keys) async {
-    final fs = IoFileSystem(folder);
-    final marker = await Vault.encryptionMarker(fs);
-    if (marker == null) return null;
-    final record = await keys?.byFingerprint(marker.keyFingerprint);
-    if (record == null) throw const VaultKeyMissing();
-    final target = vault ?? Vault(fs);
+    final found = await _localKey(folder, keys);
+    if (found == null) return null;
+    final (:marker, :record) = found;
+    final target = vault ?? Vault(IoFileSystem(folder));
     try {
-      await target.writeEncryptionMarker(marker.turningOff());
-      await target.setCipher(GitCryptFileCipher(record.key, encryptsWrites: false));
-      await target.convertAllFiles(encrypt: false, cipher: GitCryptFileCipher(record.key));
-      await target.writeEncryptionMarker(null);
-      await target.setCipher(null);
+      return await _decrypt(folder, target, marker, record);
+    } on Object {
+      await _encryptAgain(target, marker, record);
+      rethrow;
     } finally {
       if (vault == null) await target.close();
     }
+  }
+
+  static Future<String> _decrypt(
+      String folder, Vault target, VaultEncryptionMarker marker, VaultKeyRecord record) async {
+    await target.writeEncryptionMarker(marker.turningOff());
+    await target.setCipher(GitCryptFileCipher(record.key, encryptsWrites: false));
+    await target.convertAllFiles(encrypt: false, cipher: GitCryptFileCipher(record.key));
     final file = File('$folder/.gitattributes');
     file.writeAsStringSync(GitCryptFilter.attributesAdding(file.existsSync() ? file.readAsStringSync() : null));
+    await target.writeEncryptionMarker(null);
+    await target.setCipher(null);
     return record.fingerprint;
+  }
+
+  /// The vault didn't become a git vault: its files are encrypted again, as they were. The mark goes
+  /// first, so what can't be written now is encrypted the next time the vault opens.
+  static Future<void> _encryptAgain(Vault target, VaultEncryptionMarker marker, VaultKeyRecord record) async {
+    try {
+      await target.writeEncryptionMarker(marker);
+      await target.setCipher(GitCryptFileCipher(record.key));
+      await target.convertAllFiles(encrypt: true, cipher: GitCryptFileCipher(record.key));
+    } on Object {
+      // The first error is the one to tell.
+    }
   }
 
   /// git-crypt's attributes for a vault encrypted from its first commit with the key

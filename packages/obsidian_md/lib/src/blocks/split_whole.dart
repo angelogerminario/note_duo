@@ -41,7 +41,11 @@ extension on _Splitter {
     final info = open[2]!.trim();
     if (fence[0] == '`' && info.contains('`')) return null;
     final language = info.isEmpty ? null : unescapeMarkdown(info.split(RegExp(r'\s+')).first);
-    for (var j = i + 1; _has(j); j++) {
+    if (_unclosed(fence[0], fence.length, i, level)) {
+      return _whole(BlockKind.code, i, i, language: language, closed: false, quoteLevel: level);
+    }
+    var j = i + 1;
+    for (; _has(j); j++) {
       final t = inner(j, level);
       if (t == null) break;
       final close = _fenceClose.firstMatch(t);
@@ -49,18 +53,28 @@ extension on _Splitter {
         return _whole(BlockKind.code, i, j, language: language, quoteLevel: level);
       }
     }
+    _noEnd[(fence[0], level)] = (length: fence.length, until: j);
     return _whole(BlockKind.code, i, i, language: language, closed: false, quoteLevel: level);
+  }
+
+  /// Whether the search from an opener above has already found no end for one like it on line [i].
+  bool _unclosed(String mark, int length, int i, int level) {
+    final seen = _noEnd[(mark, level)];
+    return seen != null && i < seen.until && length >= seen.length;
   }
 
   int? _math(int i, int level) {
     final t = inner(i, level)!.trim();
     if (!t.startsWith(r'$$')) return null;
     if (t.length >= 4 && t.endsWith(r'$$')) return _whole(BlockKind.math, i, i, quoteLevel: level);
-    for (var j = i + 1; _has(j); j++) {
+    if (_unclosed(r'$$', 2, i, level)) return null;
+    var j = i + 1;
+    for (; _has(j); j++) {
       final u = inner(j, level);
-      if (u == null) return null;
+      if (u == null) break;
       if (u.trimRight().endsWith(r'$$')) return _whole(BlockKind.math, i, j, quoteLevel: level);
     }
+    _noEnd[(r'$$', level)] = (length: 2, until: j);
     return null;
   }
 

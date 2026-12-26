@@ -13,6 +13,7 @@ import '../platform/folder_access.dart';
 import '../platform/system_words.dart';
 import 'app_directories.dart';
 import 'folder_guard.dart';
+import 'known_encryption.dart';
 import 'local_encryption.dart';
 import 'open_documents.dart';
 import 'test_vault.dart';
@@ -53,6 +54,9 @@ final class LocalVaultHost implements VaultHost {
   final void Function(Object error, StackTrace stack, String during)? onTrouble;
   final VaultKeyStore keys;
 
+  /// Which local vaults this device has seen encrypted.
+  late final KnownEncryption known = FileKnownEncryption('${dirs.support}/encrypted_vaults.json');
+
   @override
   Future<VaultSession> open(VaultRecord record) async {
     FolderGrant? grant;
@@ -67,7 +71,15 @@ final class LocalVaultHost implements VaultHost {
       // Git vaults are plain here (encrypted in the repository); a local one may be encrypted.
       final encryption = resolved.kind == VaultKind.git
           ? null
-          : await openLocalEncryption(vault, io, keys, fixed: resolved.kind == VaultKind.folder);
+          : await openLocalEncryption(
+              vault,
+              io,
+              keys,
+              known: known,
+              id: resolved.id,
+              fixed: resolved.kind == VaultKind.folder,
+              readOnly: resolved.isReadOnly,
+            );
       final config = resolved.isReadOnly ? await _readConfig(vault) : await vault.bootstrap();
       index = await _openIndex(dirs.indexPath(resolved.id));
       final indexer = VaultIndexer(vault, index);
@@ -110,6 +122,22 @@ final class LocalVaultHost implements VaultHost {
       await index?.close();
       await grant?.release();
       rethrow;
+    }
+  }
+
+  @override
+  Future<void> settleEncryption(VaultRecord record, {required bool keep}) async {
+    final (root, resolved, grant) = await _resolve(record);
+    try {
+      await answerEncryption(
+        IoFileSystem(root),
+        keys,
+        known,
+        resolved.id,
+        keep: keep && !resolved.isReadOnly,
+      );
+    } finally {
+      await grant?.release();
     }
   }
 
@@ -193,6 +221,8 @@ final class LocalVaultHost implements VaultHost {
           vault: vault,
           progress: progress,
         );
+        // Plain on the device from here on: its sync keeps its own.
+        await known.set(record.id, null);
         return record.copyWith(kind: VaultKind.git);
       case VaultKind.folder:
         final folder = await _freeFolder(record.name);
@@ -252,7 +282,10 @@ final class LocalVaultHost implements VaultHost {
   }
 
   @override
-  Future<void> forget(VaultRecord record) => _deleteIndex(record.id);
+  Future<void> forget(VaultRecord record) async {
+    await _deleteIndex(record.id);
+    await known.set(record.id, null);
+  }
 
   @override
   Future<void> deleteFiles(VaultRecord record, {required List<VaultRecord> others}) async {

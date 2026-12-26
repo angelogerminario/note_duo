@@ -142,6 +142,12 @@ final class FakeBackend implements GitBackend, LeavesFilesOut {
   Future<void> setFilter(GitFilter? filter) async => this.filter = filter;
 
   @override
+  Future<void> acceptEncryptionRules() async {}
+
+  @override
+  Future<void> restoreEncryptionRules() async {}
+
+  @override
   Future<bool> needsCloneCheckout() async => false;
 
   @override

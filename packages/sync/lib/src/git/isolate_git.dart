@@ -194,6 +194,10 @@ final class IsolateGitBackend implements GitBackend, LeavesFilesOut {
   @override
   Future<String?> filterIdentity() => _call((b) => b.filterIdentity());
   @override
+  Future<void> acceptEncryptionRules() => _call((b) => b.acceptEncryptionRules());
+  @override
+  Future<void> restoreEncryptionRules() => _call((b) => b.restoreEncryptionRules());
+  @override
   Future<List<GitChange>> status() => _call((b) => b.status());
   @override
   Future<int> unpushedCount() => _call((b) => b.unpushedCount());

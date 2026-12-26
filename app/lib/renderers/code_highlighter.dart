@@ -20,11 +20,25 @@ class CodeHighlighter {
   /// Entries kept: the code blocks of a few notes.
   static const _cacheSize = 256;
 
+  /// Coloring runs while the page is drawn: a file pasted whole, or a line of thousands of characters
+  /// (minified code), would hold it up for seconds.
+  static bool _isTooMuch(String code) {
+    if (code.length > 100000) return true;
+    for (var from = 0; from < code.length;) {
+      final end = code.indexOf('\n', from);
+      if ((end < 0 ? code.length : end) - from > 5000) return true;
+      if (end < 0) break;
+      from = end + 1;
+    }
+    return false;
+  }
+
   /// The runs of [code] in [language] (a fence's info word, case ignored); null when the
   /// language is missing or unknown.
   List<CodeRun>? runs(String code, String? language) {
     final name = language?.toLowerCase();
     if (name == null || name.isEmpty || _highlight.getLanguage(name) == null) return null;
+    if (_isTooMuch(code)) return const [];
     final key = (name, code);
     if (_cache[key] case final runs?) return runs;
     if (_cache.length >= _cacheSize) _cache.remove(_cache.keys.first);

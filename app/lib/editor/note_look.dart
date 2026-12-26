@@ -121,7 +121,10 @@ class _LookPage extends StatelessWidget {
               maxHeight: double.maxFinite,
             )
           else if (bytes != null)
-            Image.memory(bytes, cacheWidth: 1024, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            Image(
+              image: CappedImage.memory(bytes, width: 1024),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
         ],
       ),
     );

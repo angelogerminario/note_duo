@@ -204,6 +204,14 @@ void main() {
     );
     await controller.loadRequest(Uri.parse('https://example.com/'));
     final page = native.controller, events = native.navigation;
+    final download = await page.downloads!.onDownloadRequest(
+      desktop.WebViewDownloadRequest(
+        id: '1',
+        url: 'https://example.com/setup.exe',
+        supportedActions: desktop.WebViewDownloadAction.values.toSet(),
+      ),
+    );
+    expect(download.action, desktop.WebViewDownloadAction.cancel, reason: 'a page saves no files');
     expect(page.calls, ['mode unrestricted', 'channel App', 'delegate', 'load https://example.com/']);
 
     page.channel!.onMessageReceived(const desktop.JavaScriptMessage(message: 'hello'));
@@ -270,6 +278,10 @@ final class _NativeController extends desktop.PlatformWebViewController {
   final calls = <String>[];
   desktop.JavaScriptChannelParams? channel;
 
+  desktop.WebViewDownloadDelegate? downloads;
+
+  @override
+  Future<void> setDownloadDelegate(desktop.WebViewDownloadDelegate? delegate) async => downloads = delegate;
   @override
   Future<void> setJavaScriptMode(desktop.JavaScriptMode mode) async => calls.add('mode ${mode.name}');
   @override

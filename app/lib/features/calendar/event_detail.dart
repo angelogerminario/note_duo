@@ -7,7 +7,7 @@ import 'package:vault/vault.dart' show VaultPath;
 
 import '../../design/design.dart';
 import '../../planner_data/planner_data.dart' show OnFirstLine, shortLink;
-import '../../platform/file_views.dart' show openLink;
+import '../../platform/link_opener.dart';
 import '../../workspace/workspace.dart';
 import 'cal_model.dart';
 import 'cal_state.dart';
@@ -174,12 +174,12 @@ class EventDetail extends ConsumerWidget {
             ),
           ),
         _calendarLine(context, state, calendar, color),
-        if (e.location case final place?) _placeLine(context, place),
+        if (e.location case final place?) _placeLine(context, ref, place),
         if (e.link case final link?) ...[
           FButton(
             key: const Key('join'),
             prefix: Icon(e.meeting == null ? AppIcons.link : AppIcons.meeting),
-            onPress: () => _open(link.contains('://') ? link : 'https://$link'),
+            onPress: () => _open(ref, link.contains('://') ? link : 'https://$link'),
             child: Text(e.meeting == null ? 'Open the Invitation' : 'Join ${e.meeting}'),
           ),
           Text(shortLink(link), style: context.text.mutedXs, textAlign: TextAlign.center),
@@ -214,8 +214,8 @@ class EventDetail extends ConsumerWidget {
 
   /// Maps by the place's words (Apple's: the iPhone's Maps, a browser elsewhere); a call or an
   /// invitation in its own app.
-  static void _open(String link) {
-    if (Uri.tryParse(link) case final uri?) unawaited(openLink(uri));
+  static void _open(WidgetRef ref, String link) {
+    if (Uri.tryParse(link) case final uri?) unawaited(ref.read(linkOpenerProvider)(uri));
   }
 
   /// The calendar's colour as a bar, the name, and a round ×: beside the event.
@@ -271,11 +271,11 @@ class EventDetail extends ConsumerWidget {
   }
 
   /// The place: a tap anywhere on it is the way there.
-  Widget _placeLine(BuildContext context, String place) => FTappable(
+  Widget _placeLine(BuildContext context, WidgetRef ref, String place) => FTappable(
     key: const Key('directions'),
     semanticsLabel: 'Directions to $place',
     behavior: HitTestBehavior.opaque,
-    onPress: () => _open('https://maps.apple.com/?q=${Uri.encodeQueryComponent(place)}'),
+    onPress: () => _open(ref, 'https://maps.apple.com/?q=${Uri.encodeQueryComponent(place)}'),
     child: _Line(
       AppIcons.place,
       Text(place, style: context.text.sm),

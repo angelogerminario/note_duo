@@ -17,12 +17,12 @@ enum LicenseGroup {
 
   final String title;
 
-  /// The app's own is registered under its name, the workspace's under pub's.
+  /// The app's own is registered under its name, the workspace's under pub's. Null: not in the list.
   static LicenseGroup? of(LicenseEntry entry) => switch (entry) {
     BundledLicense(isFont: true) => fonts,
     BundledLicense(:final packages) when packages.first == own.title => own,
     BundledLicense() => libraries,
-    _ when entry.packages.every((name) => name == 'note_duo_workspace') => null,
+    _ when licenseOwners(entry).every((name) => name == 'note_duo_workspace') => null,
     _ => packages,
   };
 }

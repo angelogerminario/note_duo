@@ -34,6 +34,10 @@ on:
       - .github/workflows/platforms.yml
   workflow_dispatch:
 
+# Reads the code, changes nothing. The actions are named by their commit: a tag can be moved.
+permissions:
+  contents: read
+
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: true
@@ -58,10 +62,12 @@ jobs:
     steps:
       # The tests compare files byte for byte: no CRLF on Windows.
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
       - id: pin
         run: echo "flutter=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ steps.pin.outputs.flutter }}
@@ -74,7 +80,7 @@ jobs:
       # Packed: an upload drops the bit that lets a program start.
       - if: matrix.system == 'linux'
         run: bash scripts/package-linux.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: note-duo-${{ matrix.system }}
           path: ${{ matrix.bundle }}

@@ -107,10 +107,15 @@ CanvasColor? _color(JsonObject json) {
 
 // MARK: Nodes
 
+bool _leavesVault(String path) =>
+    path.contains('\x00') || path.replaceAll(r'\', '/').split('/').contains('..');
+
 CanvasNode nodeFromJson(JsonObject json) {
   final type = jsonString(json, 'type') ?? 'text';
   final CanvasContent content = switch (type) {
     'text' => TextContent(jsonString(json, 'text') ?? ''),
+    // Nothing outside the vault is shown or opened; the card is written back as it was.
+    'file' when _leavesVault(jsonString(json, 'file') ?? '') => UnknownContent(type),
     'file' => FileContent(jsonString(json, 'file') ?? '', subpath: jsonString(json, 'subpath')),
     'link' => LinkContent(jsonString(json, 'url') ?? ''),
     'group' => switch (inkFromJson(jsonObject(jsonObject(json['noteduo'])?['ink']))) {

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:terminal_pty/terminal_pty.dart' show shellPaths;
+import 'package:terminal_pty/terminal_pty.dart' show canTypePath, shellPaths;
 import 'package:xterm/xterm.dart' show Terminal;
 
 import '../../platform/external_drop.dart';
@@ -67,6 +67,7 @@ final class VaultTerminal {
     if (_pty != pty || _disposed) return;
     _pty = null;
     _ended = true;
+    unawaited(pty.close());
     terminal.write('\r\n\x1b[2m[The shell ended. Press any key for a new one.]\x1b[0m\r\n');
   }
 
@@ -83,15 +84,21 @@ final class VaultTerminal {
   /// Something dropped on the terminal (internal 1228), as the Mac's Terminal takes it: files
   /// and folders from Finder type their paths at the prompt (quoted, a space after each); a
   /// picture that comes as data (Photos, a browser) is saved in a temporary folder first and
-  /// its path typed (the folders go when the terminal ends); text is pasted.
-  Future<void> drop(ExternalDrop drop) async {
+  /// its path typed (the folders go when the terminal ends); text is pasted. False when a name has
+  /// control characters: nothing is typed.
+  Future<bool> drop(ExternalDrop drop) async {
     final text = drop.text;
     final paths = drop.paths.isNotEmpty || (text != null && text.isNotEmpty) || !drop.hasFiles
         ? drop.paths
         : await _saved(await drop.readFiles());
-    if (_disposed) return;
-    if (paths.isNotEmpty) return terminal.textInput(shellPaths(Platform.operatingSystem, paths));
-    if (text != null && text.isNotEmpty) terminal.paste(text);
+    if (_disposed) return true;
+    if (!paths.every(canTypePath)) return false;
+    if (paths.isNotEmpty) {
+      terminal.textInput(shellPaths(Platform.operatingSystem, paths));
+    } else if (text != null && text.isNotEmpty) {
+      terminal.paste(text);
+    }
+    return true;
   }
 
   final _dropFolders = <Directory>[];

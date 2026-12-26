@@ -53,7 +53,7 @@ void main() {
     await t.pump();
     final image = t.widget<Image>(find.byType(Image, skipOffstage: false).first);
     final window = t.view.physicalSize.width;
-    final decoded = (image.image as ResizeImage).width!;
+    final decoded = (image.image as CappedImage).width!;
     expect(decoded, greaterThanOrEqualTo(120 * t.view.devicePixelRatio));
     expect(decoded, lessThan(window + 512));
     final context = t.element(find.byType(NoteEditor));

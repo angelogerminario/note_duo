@@ -60,8 +60,8 @@ f
   app reads it again, and the strokes it hadn't saved yet go onto the new file (an addition,
   a removal by `/NM`; one removed elsewhere stays removed).
 - An update cut short (the app stopped while appending) leaves bytes after the last `%%EOF`
-  that start with an object (`N G obj`): the next open cuts them off, back to the last
-  complete save.
+  that start with an object (`N G obj`) and hold a `/NM` of Note Duo's: the next open cuts them
+  off, back to the last complete save. Bytes another app left stay; opening a PDF doesn't change it.
 - In an encrypted local vault (its files are ciphertext on disk) the PDF is written whole,
   encrypted, at each save; Note Duo reads a decrypted copy.
 - Saves wait for a pause in the writing (1.5 s), and happen when the PDF's tab closes and the

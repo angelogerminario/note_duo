@@ -17,6 +17,7 @@ import 'app_screen.dart';
 import 'find_box.dart';
 import 'home_new.dart';
 import 'incoming_screens.dart';
+import 'link_screens.dart';
 import 'mac_menu_bar.dart';
 import 'page_frame.dart';
 import 'page_header.dart';
@@ -137,49 +138,51 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         child: IncomingScreens(
           root: widget.session.root,
           child: AlertScreens(
-            child: WorkspaceShortcuts(
-              child: WorkspaceMenuBar(
-                child: AdaptiveShell(
-                  pageSwipe: (!notes || tab.destination is! CanvasDestination) && !home,
-                  // A phone's Notes has no drawer: Home is the sidebar's page, the left edge goes back.
-                  drawer: !phone || !notes,
-                  pageBar: !notes || tab.destination is! CanvasDestination,
-                  inspectorAllowed: notes,
-                  sidebar: _sidebar((
-                    widget.session,
-                    tab.destination,
-                  ), () => ShellSidebar(session: widget.session, destination: tab.destination)),
-                  sidebarBar: phone
-                      ? null
-                      : appScreenBar(
-                          item: FloatingNavBar.itemFor(context.tokens.scaling),
-                          selected: screen,
-                          onSelect: (s) {
-                            ref.read(appScreenProvider.notifier).go(s);
-                            // A phone's sidebar gives the screen picked the room.
-                            ref.read(shellProvider.notifier).showPage();
+            child: LinkScreens(
+              child: WorkspaceShortcuts(
+                child: WorkspaceMenuBar(
+                  child: AdaptiveShell(
+                    pageSwipe: (!notes || tab.destination is! CanvasDestination) && !home,
+                    // A phone's Notes has no drawer: Home is the sidebar's page, the left edge goes back.
+                    drawer: !phone || !notes,
+                    pageBar: !notes || tab.destination is! CanvasDestination,
+                    inspectorAllowed: notes,
+                    sidebar: _sidebar((
+                      widget.session,
+                      tab.destination,
+                    ), () => ShellSidebar(session: widget.session, destination: tab.destination)),
+                    sidebarBar: phone
+                        ? null
+                        : appScreenBar(
+                            item: FloatingNavBar.itemFor(context.tokens.scaling),
+                            selected: screen,
+                            onSelect: (s) {
+                              ref.read(appScreenProvider.notifier).go(s);
+                              // A phone's sidebar gives the screen picked the room.
+                              ref.read(shellProvider.notifier).showPage();
+                            },
+                          ),
+                    inspector: _side(workspace, () => ShellInspector(tab: tab)),
+                    page: _withNav(
+                      phone: phone,
+                      screen: screen,
+                      tab: tab,
+                      child: _Chrome(
+                        sidebarBeside: sidebarBeside,
+                        phone: phone,
+                        child: ScreenStack<AppScreen>(
+                          current: screen,
+                          place: (s) => s.index,
+                          builder: (context, s) => switch (s) {
+                            AppScreen.notes => _notesPage((
+                              workspace,
+                              phone,
+                              widget.session,
+                            ), () => _notes(workspace, phone: phone)),
+                            AppScreen.todo => const TodoScreen(),
+                            AppScreen.calendar => const CalendarScreen(),
                           },
                         ),
-                  inspector: _side(workspace, () => ShellInspector(tab: tab)),
-                  page: _withNav(
-                    phone: phone,
-                    screen: screen,
-                    tab: tab,
-                    child: _Chrome(
-                      sidebarBeside: sidebarBeside,
-                      phone: phone,
-                      child: ScreenStack<AppScreen>(
-                        current: screen,
-                        place: (s) => s.index,
-                        builder: (context, s) => switch (s) {
-                          AppScreen.notes => _notesPage((
-                            workspace,
-                            phone,
-                            widget.session,
-                          ), () => _notes(workspace, phone: phone)),
-                          AppScreen.todo => const TodoScreen(),
-                          AppScreen.calendar => const CalendarScreen(),
-                        },
                       ),
                     ),
                   ),

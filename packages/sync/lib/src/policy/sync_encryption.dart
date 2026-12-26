@@ -21,6 +21,13 @@ final class WrongVaultKey implements Exception {
   String toString() => 'WrongVaultKey';
 }
 
+/// Nothing in the vault is encrypted yet: a wrong key couldn't be told from the right one.
+final class VaultKeyUntested implements Exception {
+  const VaultKeyUntested();
+  @override
+  String toString() => 'VaultKeyUntested';
+}
+
 extension SyncEncryption on SyncController {
   File get _attributesFile => File(p.join(folder, '.gitattributes'));
 
@@ -109,7 +116,8 @@ extension SyncEncryption on SyncController {
     await _exclusive(() async {
       final samples = await repository.storedSamples(limit: 5);
       final sample = samples.where(GitCrypt.isEncrypted).firstOrNull;
-      if (sample != null && !GitCrypt.canDecrypt(sample, record.key)) throw const WrongVaultKey();
+      if (sample == null) throw const VaultKeyUntested();
+      if (!GitCrypt.canDecrypt(sample, record.key)) throw const WrongVaultKey();
       await keys.save(record);
       await _install(record);
       if (_problem is SyncEncryptionLocked) _problem = null;
@@ -167,12 +175,30 @@ extension SyncEncryption on SyncController {
         final remaining = GitCryptFilter.attributesRemovingFrom(text);
         await (remaining == null ? file.delete() : file.writeAsString(remaining, flush: true));
       }
+      await repository.acceptEncryptionRules();
       _encrypted = false;
       await repository.commitWorkTree(SyncMessages.encryptionOff(_settings.deviceName), _settings.author);
       await workspace.protectFiles(false);
       await _refreshLocalState();
     });
     unawaited(_request(SyncReason.manual));
+  }
+
+  /// The rules that came would store notes readable ([SyncEncryptionLost]): back to those before.
+  Future<void> keepEncryption() => _decideEncryption(repository.restoreEncryptionRules);
+
+  /// The rules that came are meant: what they leave out is stored readable from now on.
+  Future<void> allowUnencrypted() => _decideEncryption(repository.acceptEncryptionRules);
+
+  Future<void> _decideEncryption(Future<void> Function() decide) async {
+    await _exclusive(() async {
+      await decide();
+      if (_problem is SyncEncryptionLost) _problem = null;
+      _encrypted = GitCryptFilter.mentionsGitCrypt(await _worktreeAttributes());
+      await workspace.protectFiles(_encrypted);
+      await _refreshLocalState();
+    });
+    await _request(SyncReason.manual);
   }
 
   /// Whether the vault's `.gitattributes` encrypts PDFs (a vault encrypted before Note Duo
@@ -187,6 +213,7 @@ extension SyncEncryption on SyncController {
       final attributes = await _worktreeAttributes();
       if (!GitCryptFilter.encryptsPdfs(attributes)) return;
       await _attributesFile.writeAsString(GitCryptFilter.attributesKeepingPdfsPlain(attributes!), flush: true);
+      await repository.acceptEncryptionRules();
       await repository.commitWorkTree(SyncMessages.pdfsUnencrypted(_settings.deviceName), _settings.author);
       await _refreshLocalState();
     });

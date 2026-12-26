@@ -56,15 +56,31 @@ class MacMenuBar extends StatelessWidget {
     if (!_shown) return child;
     final menus = defaultTargetPlatform == TargetPlatform.iOS ? iPadMenus : macMenus;
     return PlatformMenuBar(
-      menus: menus(onSettings: onSettings, file: file, format: format, view: view, go: go),
+      menus: MenusCovered._of(context)
+          ? menus(onSettings: null)
+          : menus(onSettings: onSettings, file: file, format: format, view: view, go: go),
       child: child,
     );
   }
 }
 
+/// While the vault is [covered] by its lock, the menu bar under it has none of the screen's menus: they
+/// would still work. Handed down, as what is under the cover watches no provider (internal 1934).
+class MenusCovered extends InheritedWidget {
+  const MenusCovered({super.key, required this.covered, required super.child});
+
+  final bool covered;
+
+  static bool _of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MenusCovered>()?.covered ?? false;
+
+  @override
+  bool updateShouldNotify(MenusCovered old) => old.covered != covered;
+}
+
 /// The menus of [MacMenuBar], in the Mac's order: the app's, File, Edit, Format, View, Go, Window.
 List<PlatformMenuItem> macMenus({
-  required VoidCallback onSettings,
+  required VoidCallback? onSettings,
   List<PlatformMenuItem> file = const [],
   List<PlatformMenuItem> format = const [],
   List<PlatformMenuItem> view = const [],
@@ -115,7 +131,7 @@ List<PlatformMenuItem> macMenus({
 /// out of the menu, and so is one another item has already: UIKit ends the app when a menu has the
 /// same keys twice, on an iPhone too, at the first key typed. The keys themselves still work.
 List<PlatformMenuItem> iPadMenus({
-  required VoidCallback onSettings,
+  required VoidCallback? onSettings,
   List<PlatformMenuItem> file = const [],
   List<PlatformMenuItem> format = const [],
   List<PlatformMenuItem> view = const [],

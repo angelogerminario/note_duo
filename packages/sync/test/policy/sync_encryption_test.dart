@@ -90,8 +90,10 @@ void main() {
     final first = (await phone.sync.versions(VaultPath('Folder/Note.md'))).last;
     expect(utf8.decode(await phone.sync.content(first)), 'note\n');
 
-    // The iPad follows (its next sync sees the attributes change).
+    // The iPad asks (its next sync sees the attributes change), then follows.
     await ipad.sync.syncNow();
+    expect(ipad.problem, isA<SyncEncryptionLost>());
+    await ipad.sync.allowUnencrypted();
     expect(ipad.sync.state.isEncrypted, isFalse);
   });
 
@@ -258,4 +260,100 @@ void main() {
     expect(box.macGit(['-c', 'core.quotepath=false', 'ls-files']), contains(nfc('Città/Secret.md')));
     box.fsck();
   }, skip: hasGitCrypt ? false : 'git-crypt is not installed');
+
+  group('someone who can push changes the encryption rules', () {
+    late VaultKeyRecord record;
+    late Device phone;
+    setUp(() async {
+      record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+      box.macCommit({'Old.md': 'old\n', 'Private/In.md': 'in\n'});
+      phone = await make('iPhone');
+      await phone.sync.turnOnEncryption(record, history: EncryptionHistory.keepHistory);
+      await phone.sync.syncNow();
+      box.macPull();
+    });
+
+    /// Everything of [path] that was ever uploaded is encrypted.
+    void expectNeverReadable(String path) {
+      box.macPull();
+      final data = raw(box.mac, path);
+      expect(data == null || GitCrypt.isEncrypted(data), isTrue, reason: path);
+    }
+
+    for (final (name, files) in [
+      ('the file is gone', {'.gitattributes': ''}),
+      ('a line after ours', {'.gitattributes': '${GitCryptFilter.attributeLines.join('\n')}\n* !filter !diff\n'}),
+      ('a macro', {'.gitattributes': '[attr]x -filter\n${GitCryptFilter.attributeLines.join('\n')}\n* x\n'}),
+      ('a folder of its own', {'Private/.gitattributes': '* !filter\n'}),
+    ]) {
+      test('$name: nothing goes up readable, sync asks; kept, it goes on encrypted', () async {
+        box.macCommit(files);
+        await phone.sync.syncNow();
+        phone
+          ..write('Private/New.md', 'secret\n')
+          ..write('Private/In.md', 'secret too\n');
+        await phone.sync.syncNow();
+        expect(phone.problem, isA<SyncEncryptionLost>());
+        expect(phone.sync.state.isEncrypted, isTrue);
+        expectNeverReadable('Private/New.md');
+        expectNeverReadable('Private/In.md');
+
+        await phone.sync.keepEncryption();
+        expect(phone.problem, isNull);
+        box.macPull();
+        for (final path in ['Private/New.md', 'Private/In.md', 'Old.md']) {
+          expect(GitCrypt.isEncrypted(raw(box.mac, path)!), isTrue, reason: path);
+        }
+        expect(phone.read('Private/New.md'), 'secret\n');
+      });
+    }
+
+    test('meant: a yes uploads readable, and isn’t asked again', () async {
+      final ipad = await make('iPad', keys: MemoryVaultKeyStore([record]), filter: GitCryptFilter(record.key));
+      await ipad.sync.syncNow();
+      await ipad.sync.turnOffEncryption();
+      await ipad.sync.syncNow();
+      expect(ipad.problem, isNull, reason: 'turned off here');
+      await phone.sync.syncNow();
+      expect(phone.problem, isA<SyncEncryptionLost>(), reason: 'asked as soon as the rules arrive');
+      phone.write('New.md', 'new\n');
+      await phone.sync.syncNow();
+      expect(phone.problem, isA<SyncEncryptionLost>());
+      await phone.sync.allowUnencrypted();
+      expect(phone.problem, isNull);
+      expect(phone.sync.state.isEncrypted, isFalse);
+      phone.write('Newer.md', 'newer\n');
+      await phone.sync.syncNow();
+      expect(phone.problem, isNull);
+      box.macPull();
+      expect(read(box.mac, 'New.md'), 'new\n');
+      expect(read(box.mac, 'Newer.md'), 'newer\n');
+    });
+
+    test('PDFs left out on another device are no reason to ask', () async {
+      phone.write('Paper.pdf', '%PDF');
+      await phone.sync.syncNow();
+      expect(phone.problem, isNull);
+    });
+  });
+
+  test('a key is tried on an encrypted file, however many readable ones there are', () async {
+    final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+    box.macCommit({
+      '.gitattributes': 'Private/** filter=git-crypt diff=git-crypt\n',
+      for (var i = 0; i < 210; i++) 'A$i.md': '$i\n',
+    });
+    // No encrypted file yet: a wrong key can't be told from the right one.
+    final early = await make('early');
+    await expectLater(early.sync.unlock(record), throwsA(const VaultKeyUntested()));
+    File(p.join(box.mac, 'Private/Late.md'))
+      ..parent.createSync()
+      ..writeAsBytesSync(GitCrypt.encrypt(utf8.encode('longer than the readable ones\n'), record.key));
+    box.macCommit({});
+    final phone = await make('iPhone');
+    await expectLater(phone.sync.unlock(VaultKeyRecord.fromPhrase(RecoveryPhrase.generate())),
+        throwsA(const WrongVaultKey()));
+    await phone.sync.unlock(record);
+    expect(phone.problem, isNull);
+  });
 }

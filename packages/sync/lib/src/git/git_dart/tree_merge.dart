@@ -98,7 +98,7 @@ final class TreeMerger {
 
   Uint8List _read(ObjectId id, String path) => rules.toWorkTree(path, git.objects.readTyped<Blob>(id).content);
 
-  ObjectId _write(Uint8List data, String path) => git.objects.write(Blob(rules.toGit(path, data)));
+  ObjectId _write(Uint8List data, String path) => git.objects.write(Blob(rules.toGit(path, data, keep: true)));
 
   /// Merges one file's contents; on overlap also adds theirs as a conflict copy.
   ObjectId _mergeContent(String path, ObjectId? base, ObjectId ours, ObjectId theirs, FileMode mode,

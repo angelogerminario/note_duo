@@ -26,8 +26,14 @@ tests, and Material and Cupertino.
   full reset (`ESC c`), tabs back and forth, the cursor's shape (`CSI n SP q`), `CSI a e s u`.
 - The cursor report counts from 1. Erased and scrolled-in cells take the background colour.
 - Letters with combining accents are one cell; insert mode; tab stops.
+- Strings (titles, pictures) are read as they come instead of again from their start with every chunk;
+  another escape, CAN or SUB ends one, a title past 64 K is dropped, a sequence past 4 K too.
+- `CSI 8 t` doesn't resize: the view owns the size. A repeat writes a screen at most. Tab stops past the
+  last known column are left out instead of failing.
 
 ## Typing
+- Control characters are taken out of a paste: `ESC [201~` in it ended the bracketed paste, and the rest
+  ran. `onLinesPasted` asks before several lines go to a program without bracketed paste.
 - Pasted lines end with a carriage return, whatever they were copied from (CRLF ran twice on Windows).
 - Alt and a letter sends the letter as typed (`ESC b`, with Shift `ESC B`): it was always upper case,
   which shells don't know.

@@ -1,7 +1,7 @@
 name: note_duo
 description: "Note Duo — Flutter app (iOS, iPadOS, macOS, Android, Windows, Linux)."
 publish_to: none
-version: 0.1.4+1  # build number is stamped at build time (scripts/build-app.sh)
+version: 0.1.5+1  # build number is stamped at build time (scripts/build-app.sh)
 resolution: workspace
 
 environment:
@@ -65,7 +65,7 @@ dependencies:
   record: ^7.2.0
   audioplayers: ^6.8.1
   # PDFium bundled for every platform (internal 657); pdf_ink drives it.
-  pdfium_flutter: ^0.2.3
+  pdfium_flutter: ^0.4.3
   pdf_ink: any
   # The Calendar's hours (Day, 3 Days, Week: internal 723; MIT): it draws with Material, its
   # theme made from forui's colours in features/calendar/kalender_material.dart only. Pre-1.0: the caret keeps 0.34.x.

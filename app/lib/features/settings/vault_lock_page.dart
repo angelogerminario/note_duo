@@ -23,12 +23,12 @@ class _VaultLockPageState extends ConsumerState<VaultLockPage> {
   var _working = false;
   var _refused = false;
 
-  Future<void> _setEnabled(bool enabled) async {
+  Future<void> _change(Future<bool> Function(VaultLock lock) change) async {
     setState(() {
       _working = true;
       _refused = false;
     });
-    final changed = await ref.read(vaultLockProvider.notifier).setEnabled(enabled);
+    final changed = await change(ref.read(vaultLockProvider.notifier));
     if (mounted) {
       setState(() {
         _working = false;
@@ -69,7 +69,7 @@ class _VaultLockPageState extends ConsumerState<VaultLockPage> {
               icon: biometryIcon(biometry),
               title: 'Lock with $name',
               value: enabled,
-              onChanged: !can || _working ? null : (v) => unawaited(_setEnabled(v)),
+              onChanged: !can || _working ? null : (v) => unawaited(_change((lock) => lock.setEnabled(v))),
             ),
             if (enabled)
               SettingsChoice<int>(
@@ -80,7 +80,7 @@ class _VaultLockPageState extends ConsumerState<VaultLockPage> {
                 values: VaultLockSettings.delayChoices,
                 label: lockDelayName,
                 itemId: (d) => '$d',
-                onChanged: (d) => unawaited(ref.read(vaultLockProvider.notifier).setRequireAfter(d)),
+                onChanged: (d) => unawaited(_change((lock) => lock.setRequireAfter(d))),
               ),
           ],
         ),

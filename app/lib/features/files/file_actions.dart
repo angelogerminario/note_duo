@@ -17,6 +17,10 @@ Future<void> openInItsApp(BuildContext context, WidgetRef ref, VaultPath path) a
   if (startsAProgram(path.name)) return _showError(context, 'Note Duo can’t open programs.');
   final open = ref.read(systemOpenProvider);
   await _withFile(context, files, path, keep: true, (file) async {
+    if (runsWhenOpened(file)) {
+      if (context.mounted) _showError(context, 'Note Duo can’t open programs.');
+      return;
+    }
     if (await open(file) || !context.mounted) return;
     _showError(context, 'No app on this computer opens “${path.name}”.');
   });

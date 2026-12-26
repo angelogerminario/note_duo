@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sync/sync.dart' show GitAuthFailed, GitException;
-import 'package:url_launcher/url_launcher.dart';
 
 import '../design/design.dart';
 import '../platform/system_words.dart';
+import '../platform/web_pages.dart';
 import '../services/services.dart';
 import 'git_words.dart';
 
@@ -111,7 +113,7 @@ class _GitAccountEditorState extends ConsumerState<GitAccountEditor> with BusySt
             key: const Key('git-token-page'),
             label: 'Create a token on ${hostLabel(_hostName)}',
             icon: FLucideIcons.externalLink,
-            onPress: () => launchUrl(page),
+            onPress: () => unawaited(ref.read(webPagesProvider)(page)),
           ),
         if (problem case final error?) ErrorAlert(title: 'The token wasn’t saved', message: error),
         FButton(

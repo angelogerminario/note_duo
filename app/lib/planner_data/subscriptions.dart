@@ -31,11 +31,15 @@ final class Subscription {
 
   Map<String, Object?> toJson() => {'color': color, 'id': id, 'name': name, 'url': url};
 
-  /// An entry of the file; null without an `id` or a `url` (such an entry is kept as it is).
+  /// Whether [id] can name a copy on this device. The file comes with the vault, and the id becomes a
+  /// file's name.
+  static bool isId(String id) => RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id) && !id.contains('\n');
+
+  /// An entry of the file; null without a good `id` ([isId]) or a `url` (such an entry is kept as it is).
   static Subscription? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'], url = json['url'], name = json['name'], color = json['color'];
-    if (id is! String || id.isEmpty || url is! String || url.trim().isEmpty) return null;
+    if (id is! String || !isId(id) || url is! String || url.trim().isEmpty) return null;
     return Subscription(
       id: id,
       url: url,

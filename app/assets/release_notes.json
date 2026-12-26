@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.1.5",
+    "date": "2026-12-26",
+    "lines": [
+      "Fixed many security bugs. Please update soon.",
+      "Added a setting in Settings › Editor for whether pictures and pages from the web load.",
+      "Links that open another app now ask first. Links to programs don't open.",
+      "Pasting several lines in the terminal can ask first.",
+      "Sync now stops and asks before your notes lose their encryption.",
+      "A vault now asks you before it opens if its encryption was changed outside the app.",
+      "With the vault lock on, the recovery phrase and the key file ask for Touch ID or Face ID.",
+      "Fixed connecting an encrypted vault to Git leaving it unencrypted when it failed.",
+      "Fixed links like `[Plan](Plan.md)` opening a website. They open the note now.",
+      "Newer Mermaid for diagrams.",
+      "Huge pictures and very long code don't slow the app down anymore.",
+      "The Appearance page is shorter and has its own layout on computers.",
+      "New colors for the Cyberpunk theme.",
+      "Removed importing themes from tweakcn and CSS.",
+      "A theme you export now has its fonts in it.",
+      "On iPhone and iPad, swipe right anywhere on a page to go back.",
+      "Notes now glide when you open or close them on Mac and iPad.",
+      "Signing in with GitHub now opens your browser.",
+      "The Licenses page is shorter."
+    ]
+  },
+  {
     "version": "0.1.4",
     "date": "2026-12-26",
     "lines": [

@@ -100,6 +100,7 @@ void main() {
     await session.close();
 
     // The app quit while turning encryption off: the marker says "off", one file is plain.
+    await host.known.set(vault.id, null);
     File(
       '$root/.noteduo/encryption.json',
     ).writeAsStringSync('{"format":"git-crypt","keyFingerprint":"${record.fingerprint}","state":"off"}');
@@ -111,6 +112,59 @@ void main() {
     expect(File('$root/Dropped.md').readAsStringSync(), 'dropped\n');
     expect(File('$root/A.md').readAsStringSync(), 'a\n');
     expect(File('$root/.noteduo/encryption.json').existsSync(), isFalse);
+  });
+
+  test('a mark taken away or changed outside stops the vault until the user says which holds', () async {
+    final vault = await host.createBuiltIn('Vault');
+    final root = '${dirs.documents}/Vault';
+    final mark = File('$root/.noteduo/encryption.json');
+    final first = await host.open(vault);
+    await first.encryption!.turnOn(record);
+    await first.close();
+    // As the app finds it at the next launch.
+    host = LocalVaultHost(dirs: dirs, folders: folders, testFiles: () async => const {}, keys: keys);
+    Matcher changed({required bool otherKey}) =>
+        throwsA(isA<VaultEncryptionChanged>().having((e) => e.otherKey, 'otherKey', otherKey));
+
+    mark.deleteSync();
+    await expectLater(host.open(vault), changed(otherKey: false));
+    await host.settleEncryption(vault, keep: true);
+    var session = await host.open(vault);
+    await session.vault.writeText(VaultPath('New.md'), 'new\n');
+    expect(GitCrypt.isEncrypted(raw(root, 'New.md')), isTrue);
+    await session.close();
+
+    mark.writeAsStringSync('{"keyFingerprint":"${record.fingerprint}","state":"off"}');
+    await expectLater(host.open(vault), changed(otherKey: false));
+    expect(GitCrypt.isEncrypted(raw(root, 'New.md')), isTrue, reason: 'nothing is decrypted');
+
+    // Another key, one this device has too.
+    final other = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+    await keys.save(other);
+    mark.writeAsStringSync('{"keyFingerprint":"${other.fingerprint}"}');
+    await expectLater(host.open(vault), changed(otherKey: true));
+    await host.settleEncryption(vault, keep: true);
+    session = await host.open(vault);
+    expect(await session.vault.readText(VaultPath('New.md')), 'new\n');
+
+    // Turned off in the app: nothing to ask at the next open.
+    await session.encryption!.turnOff();
+    await session.close();
+    session = await host.open(vault);
+    await session.close();
+
+    // Turned off elsewhere by the user: taken once, not asked again.
+    session = await host.open(vault);
+    await session.encryption!.turnOn(record);
+    await session.close();
+    mark.deleteSync();
+    await expectLater(host.open(vault), changed(otherKey: false));
+    await host.settleEncryption(vault, keep: false);
+    session = await open(vault);
+    await session.encryption!.resume();
+    expect(session.encryption!.isOn, isFalse);
+    expect(File('$root/New.md').readAsStringSync(), 'new\n', reason: 'what was still encrypted is not lost');
+    expect(mark.existsSync(), isFalse);
   });
 
   test('a picked folder encrypted elsewhere reads with the key and is never rewritten', () async {

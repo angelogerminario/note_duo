@@ -1,5 +1,5 @@
 import 'package:git_crypt/git_crypt.dart';
-import 'package:sync/sync.dart' show WrongVaultKey;
+import 'package:sync/sync.dart' show VaultKeyUntested, WrongVaultKey;
 
 import '../platform/file_dialogs.dart';
 import '../platform/system_words.dart';
@@ -10,6 +10,8 @@ import 'git_words.dart';
 /// A key that couldn't be used, said plainly; anything else as a git error.
 String describeKeyError(Object error) => switch (error) {
   WrongVaultKey() => 'This key doesn’t open this vault.',
+  VaultKeyUntested() =>
+    'This vault has no encrypted notes yet, so the key can’t be checked. Add a note on the device that turned encryption on and sync it.',
   GitCryptKeyFileException(problem: KeyFileProblem.malformed) => 'That file isn’t a git-crypt key.',
   GitCryptKeyFileException(problem: KeyFileProblem.incompatible) =>
     'That key was made by a newer version of git-crypt.',

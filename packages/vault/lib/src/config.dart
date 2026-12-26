@@ -52,18 +52,23 @@ final class VaultConfig {
   factory VaultConfig.fromJson(Map<String, Object?> json) {
     const d = VaultConfig();
     String s(String key, String fallback) => json[key] is String ? json[key]! as String : fallback;
+    // The settings come with the vault, from whoever wrote them: no new files in `.git` or `.noteduo`.
+    String at(String key, String fallback) => switch (s(key, fallback)) {
+      final path when _isHidden(path) => fallback,
+      final path => path,
+    };
     return VaultConfig(
-      formatVersion: (json['formatVersion'] as num?)?.toInt() ?? 0,
+      formatVersion: _version(json['formatVersion']),
       // The old default, one folder at the root, is now one next to each note (internal 1227).
-      attachmentFolder: switch (s('attachmentFolder', d.attachmentFolder)) {
+      attachmentFolder: switch (at('attachmentFolder', d.attachmentFolder)) {
         'attachments' => d.attachmentFolder,
         final a => a,
       },
-      drawingFolder: s('drawingFolder', d.drawingFolder),
-      newNoteFolder: s('newNoteFolder', d.newNoteFolder),
-      dailyNoteFolder: s('dailyNoteFolder', d.dailyNoteFolder),
+      drawingFolder: at('drawingFolder', d.drawingFolder),
+      newNoteFolder: at('newNoteFolder', d.newNoteFolder),
+      dailyNoteFolder: at('dailyNoteFolder', d.dailyNoteFolder),
       dailyNoteFormat: s('dailyNoteFormat', d.dailyNoteFormat),
-      scratchpadPath: s('scratchpadPath', d.scratchpadPath),
+      scratchpadPath: at('scratchpadPath', d.scratchpadPath),
       extra: {
         for (final e in json.entries)
           if (!_known.contains(e.key)) e.key: e.value,
@@ -71,16 +76,24 @@ final class VaultConfig {
     );
   }
 
+  static int _version(Object? value) => value is num && value.isFinite ? value.toInt() : 0;
+
+  static bool _isHidden(String path) => switch (VaultPath.tryParse(path)) {
+    // `git~1` is what Windows also calls `.git`.
+    final p? => p.isHidden || p.components.any((c) => RegExp(r'^git~\d+$', caseSensitive: false).hasMatch(c)),
+    null => false,
+  };
+
   /// The config with the folders given changed (Settings → Folders), each made a path inside the
   /// vault as typed: `Notes/` is `Notes`, and one that leaves the vault (`../x`) or is blank is the
   /// root (`''`). The attachment folder keeps a leading `./` (next to each note: `./Assets/` is
   /// `./Assets`, `.` is `./`).
   VaultConfig withFolders({String? newNoteFolder, String? attachmentFolder, String? drawingFolder}) {
     String clean(String? typed, String current) =>
-        typed == null ? current : VaultPath.tryParse(typed.trim())?.value ?? '';
+        typed == null || _isHidden(typed.trim()) ? current : VaultPath.tryParse(typed.trim())?.value ?? '';
     String cleanAttachments(String? typed) {
       final t = typed?.trim();
-      if (t == null) return this.attachmentFolder;
+      if (t == null || _isHidden(t)) return this.attachmentFolder;
       if (t != '.' && !t.startsWith('./')) return clean(t, this.attachmentFolder);
       final rest = VaultPath.tryParse(t.substring(1));
       return rest == null ? './' : './${rest.value}';
@@ -123,8 +136,10 @@ final class VaultConfig {
       },
     );
     final folder = VaultPath.tryParse(dailyNoteFolder) ?? VaultPath.root;
-    return VaultPath.tryParse(folder.isRoot ? '$name.md' : '${folder.value}/$name.md') ??
-        VaultPath('${day.year}-${two(day.month)}-${two(day.day)}.md');
+    final note = VaultPath.tryParse(folder.isRoot ? '$name.md' : '${folder.value}/$name.md');
+    return note == null || _isHidden(note.value)
+        ? VaultPath('${day.year}-${two(day.month)}-${two(day.day)}.md')
+        : note;
   }
 
   static const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -165,8 +180,10 @@ final class Bookmark {
     if (id is! String || path is! String) return null;
     final p = VaultPath.tryParse(path);
     if (p == null) return null;
-    return Bookmark(id, p, anchor: json['anchor'] as String?, title: json['title'] as String?);
+    return Bookmark(id, p, anchor: _text(json['anchor']), title: _text(json['title']));
   }
+
+  static String? _text(Object? value) => value is String ? value : null;
 
   Map<String, Object?> toJson() =>
       {'anchor': ?anchor, 'id': id, 'path': path.value, 'title': ?title};
@@ -267,7 +284,7 @@ Migration migrateConfig(String json) {
   }
   if (decoded is! Map<String, Object?>) throw const VaultIoError('vault.json is not an object');
   final map = Map<String, Object?>.of(decoded);
-  final original = (map['formatVersion'] as num?)?.toInt() ?? 0;
+  final original = VaultConfig._version(map['formatVersion']);
   if (original > VaultConfig.currentFormatVersion) throw VaultNewerFormat(original);
   var version = original;
   while (version < VaultConfig.currentFormatVersion) {

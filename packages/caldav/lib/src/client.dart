@@ -44,6 +44,10 @@ final class CalDavClient implements CalDav {
   final String user;
   final String _auth;
   final HttpClient _http;
+
+  /// The host first asked (the one typed, or where the account was found): the password goes to no other
+  /// ([sameSite]), whatever an answer names.
+  String? _own;
   final Duration timeout;
 
   /// The most an answer may be: a year of a busy calendar is a few MB.
@@ -179,8 +183,14 @@ final class CalDavClient implements CalDav {
     Map<String, String> headers = const {},
   }) async {
     var at = uri;
+    final own = _own ??= uri.host;
     for (var hop = 0; hop < 6; hop++) {
       _secure(at);
+      if (!sameSite(own, at.host)) {
+        throw DavFailure(
+          'The server sends you on to ${at.host}. If you trust it, add the account with that address.',
+        );
+      }
       try {
         final request = await _http.openUrl(method, at).timeout(timeout);
         request.followRedirects = false;
@@ -231,6 +241,25 @@ final class CalDavClient implements CalDav {
     if (uri.scheme == 'http' && const {'localhost', '127.0.0.1', '::1'}.contains(uri.host)) return;
     throw const DavFailure('The server’s address must start with https.');
   }
+}
+
+/// Whether hosts [a] and [b] belong together: the same, or under one domain (iCloud's calendars are on
+/// `p12-caldav.icloud.com`). A country's shared ending (`co.uk`) is no domain.
+bool sameSite(String a, String b) {
+  a = a.toLowerCase();
+  b = b.toLowerCase();
+  const here = {'localhost', '127.0.0.1', '::1'};
+  if (a == b || (here.contains(a) && here.contains(b))) return true;
+  String? domain(String host) {
+    if (InternetAddress.tryParse(host) != null) return null;
+    final parts = host.split('.');
+    final shared = parts.length > 1 && parts.last.length == 2 && parts[parts.length - 2].length <= 3;
+    final needed = shared ? 3 : 2;
+    return parts.length < needed ? null : parts.sublist(parts.length - needed).join('.');
+  }
+
+  final mine = domain(a);
+  return mine != null && mine == domain(b);
 }
 
 /// Apple's `calendar-color` (`#RRGGBB` or `#RRGGBBAA`) as ARGB.

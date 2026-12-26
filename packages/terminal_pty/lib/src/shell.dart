@@ -63,14 +63,22 @@ Map<String, String>? shellEnvironment(String os, Map<String, String> base) {
 String shellPaths(String os, List<String> paths) =>
     [for (final p in paths) os == 'windows' ? _powerShellQuote(p) : _posixQuote(p)].map((p) => '$p ').join();
 
+/// Whether [path] can be typed at a prompt: a control character in a name would be a key pressed (Ctrl-C,
+/// Return).
+bool canTypePath(String path) => !path.contains(RegExp(r'[\x00-\x1f\x7f-\x9f]'));
+
 String _posixQuote(String path) => path.replaceAllMapped(_posixSpecial, (m) => '\\${m[0]}');
 
 /// What isn't plain in a word for a POSIX shell (`[A-Za-z0-9_./+,:@%=-]` and other scripts'
 /// letters are).
 final _posixSpecial = RegExp(r'''[\s'"\\$`!&*()\[\]{}|;<>?~#^]''');
 
-String _powerShellQuote(String path) =>
-    RegExp(r'^[A-Za-z0-9_.:\\/-]+$').hasMatch(path) ? path : "'${path.replaceAll("'", "''")}'";
+String _powerShellQuote(String path) => RegExp(r'^[A-Za-z0-9_.:\\/-]+$').hasMatch(path)
+    ? path
+    : "'${path.replaceAllMapped(_powerShellQuotes, (m) => '${m[0]}${m[0]}')}'";
+
+/// What PowerShell takes for a single quote, the curly ones too.
+final _powerShellQuotes = RegExp('[\'\u2018\u2019\u201a\u201b]');
 
 /// A Windows command line for [executable] and [arguments], quoted so that the program's C
 /// runtime (`CommandLineToArgvW`) reads back exactly [arguments].

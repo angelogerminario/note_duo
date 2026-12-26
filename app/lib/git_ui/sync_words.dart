@@ -66,6 +66,7 @@ String syncProblemTitle(SyncProblem p, DateTime now, {bool signedIn = false}) =>
   SyncServerTrouble(:final retryAt) => 'Can’t reach the server. Retrying ${syncTimeFromNow(retryAt, now)}.',
   SyncRemoteRewritten() => 'The repository’s history was rewritten',
   SyncEncryptionLocked() => 'Encrypted. This device needs the vault’s key.',
+  SyncEncryptionLost() => 'Notes would no longer be encrypted',
   SyncPushRefused() => 'The repository refused the upload',
   SyncDecryptFailed(:final path) => '“${noteName(path)}” couldn’t be decrypted',
   SyncCommitFailed() => 'Changes couldn’t be saved to the history',
@@ -96,6 +97,8 @@ String? syncProblemExplanation(SyncProblem p, {bool signedIn = false, bool gitHu
   SyncRemoteRewritten() =>
     'Someone force-pushed. Reset to the remote to take its version (your files are backed up first), '
         'or merge anyway to keep both histories.',
+  SyncEncryptionLost(:final path) =>
+    'The vault’s encryption rules changed, and “${noteName(path)}” would be uploaded readable. Sync waits until you choose.',
   SyncEncryptionLocked() => 'Enter the recovery phrase or import the key file.',
   SyncServerTrouble(:final cause, upload: true) =>
     '${describeGitError(cause)}\nYour changes are safe here. The next try continues where '

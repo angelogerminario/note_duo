@@ -61,6 +61,12 @@ abstract interface class VaultSync {
   /// Uploads files readable again from the next commit on.
   Future<void> turnOffEncryption();
 
+  /// The vault's rules changed and would leave notes readable ([SyncEncryptionLost]): the old ones back.
+  Future<void> keepEncryption();
+
+  /// The new rules are meant.
+  Future<void> allowUnencrypted();
+
   /// Whether `.gitattributes` encrypts PDFs (a vault encrypted before they were left out).
   Future<bool> encryptsPdfs();
 
@@ -123,6 +129,10 @@ final class _ControllerSync implements VaultSync {
       _c.turnOnEncryption(record, history: history);
   @override
   Future<void> turnOffEncryption() => _c.turnOffEncryption();
+  @override
+  Future<void> keepEncryption() => _c.keepEncryption();
+  @override
+  Future<void> allowUnencrypted() => _c.allowUnencrypted();
   @override
   Future<bool> encryptsPdfs() => _c.encryptsPdfs();
   @override

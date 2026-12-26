@@ -96,6 +96,13 @@ final class _InlineParser {
   /// they are, and the scan goes on at its `]`.
   ({int textStart, int close, List<InlineNode> children})? spilled;
 
+  /// How many more characters may be looked over for something's end. A line of thousands of `[` looks to
+  /// its own end from each; past this the rest of it is text. No line a person writes comes near.
+  int _looks = 2000000;
+
+  /// [count] characters looked over; whether there are looks left.
+  bool _looked(int count) => (_looks -= count) > 0;
+
   /// Bounds of the line: flanking rules look at most this far.
   final int lo, hi;
 
@@ -122,6 +129,7 @@ final class _InlineParser {
     while (p < b) {
       final c = at(p);
       final (InlineNode, int)? hit = switch (c) {
+        _ when _looks <= 0 => null,
         backslash => _escape(p, b),
         amp => _entity(p, b),
         backtick => codeSpan(p, b),
@@ -253,6 +261,7 @@ final class _InlineParser {
         found = j;
         break;
       }
+      if (!_looked(i - (found < 0 ? floor : found))) return;
       if (found < 0 || _nesting(toks.sublist(found + 1, i)) >= _maxEmphasisNesting) {
         bottoms[key] = i - 1;
         if (!closer.canOpen) toks[i] = _Text(closer.start, closer.end);

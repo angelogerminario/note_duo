@@ -95,10 +95,15 @@ class CanvasCard extends ConsumerWidget {
         page: browsing,
         child: () {
           final page = this.page;
-          final body = page != null && ref.watch(webViewsProvider) && isWebAddress(url)
+          final loads = isWebAddress(url) && ref.watch(webLoadsProvider(url));
+          final asks = isWebAddress(url) && ref.watch(WebContent.preference.provider) == WebContent.ask;
+          final body = page != null && ref.watch(webViewsProvider) && loads
               ? WebPage(key: page, url: url, nav: page.nav)
-              : _Link(url);
-          if (!browsing || page == null || !isWebAddress(url)) return strip(body);
+              : _Link(
+                  url,
+                  onShow: loads || !asks ? null : () => ref.read(webShownProvider.notifier).show(url),
+                );
+          if (!browsing || page == null || !loads) return strip(body);
           final nav = page.nav;
           return ListenableBuilder(
             listenable: nav,
@@ -215,7 +220,13 @@ class _FileCard extends ConsumerWidget {
         return switch (ref.watch(canvasFileBytesProvider(path))) {
           AsyncData(value: final bytes?) => ClipRRect(
             borderRadius: context.theme.style.borderRadius.md,
-            child: strip(Image.memory(bytes, fit: BoxFit.contain, errorBuilder: (_, _, _) => notFound)),
+            child: strip(
+              Image(
+                image: CappedImage.memory(bytes),
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => notFound,
+              ),
+            ),
           ),
           AsyncData() || AsyncError() => missing,
           _ => const SizedBox.shrink(),
@@ -247,12 +258,37 @@ final canvasFileBytesProvider = FutureProvider.autoDispose.family<Uint8List?, Va
 }, retry: (_, _) => null);
 
 class _Link extends StatelessWidget {
-  const _Link(this.url);
+  const _Link(this.url, {this.onShow});
 
   final String url;
 
+  /// Loads the page here; null when it loads by itself, or never.
+  final VoidCallback? onShow;
+
   @override
-  Widget build(BuildContext context) => _Label(icon: FLucideIcons.globe, title: url, detail: 'Web page');
+  Widget build(BuildContext context) {
+    final label = _Label(icon: FLucideIcons.globe, title: url, detail: 'Web page');
+    if (onShow == null) return label;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        label,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: FButton(
+              key: const Key('show-web-page'),
+              variant: FButtonVariant.outline,
+              mainAxisSize: MainAxisSize.min,
+              onPress: onShow,
+              child: const Text('Show Page'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// An icon, a title and a detail line, top left; cut at the card's edge when the card is too

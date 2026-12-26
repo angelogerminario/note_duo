@@ -61,6 +61,21 @@ class EditorOptions extends ConsumerWidget {
           ),
         ],
       ),
+      SettingsSection(
+        title: 'Web',
+        children: [
+          SettingsChoice<WebContent>(
+            id: 'web-content',
+            icon: FLucideIcons.globe,
+            title: 'Load pictures and pages',
+            value: ref.watch(WebContent.preference.provider),
+            values: WebContent.values,
+            label: (w) => w.label,
+            onChanged: (w) =>
+                ref.read(devicePreferencesProvider.notifier).set(WebContent.preference, w).ignore(),
+          ),
+        ],
+      ),
     ],
   );
 }

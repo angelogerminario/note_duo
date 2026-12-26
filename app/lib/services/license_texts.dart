@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show LicenseEntry, LicenseEntryWithLineBreaks, LicenseParagraph;
 
+import 'build_packages.g.dart';
+
 /// The license of something the app has inside that isn't a package (`bootstrap/licenses.dart`).
 class BundledLicense extends LicenseEntryWithLineBreaks {
   BundledLicense(String name, String text, {required this.isFont}) : super([name], text);
@@ -10,6 +12,11 @@ class BundledLicense extends LicenseEntryWithLineBreaks {
 /// A license text and everyone who uses it, with each name's copyright lines. The texts only one
 /// name uses are together, one after the other.
 typedef LicenseText = ({Map<String, Set<String>> owners, List<LicenseParagraph> paragraphs});
+
+/// Whose [entry] is, without what only builds and tests the app: Flutter registers every package of
+/// the project, also those that aren't inside it (internal 1919).
+Iterable<String> licenseOwners(LicenseEntry entry) =>
+    entry.packages.where((name) => !buildPackages.contains(name));
 
 /// [entries] with each text once, by the first name that uses it. Flutter registers a text again
 /// for every package and copyright line. No line is lost.
@@ -29,7 +36,7 @@ Future<List<LicenseText>> licenseTexts(Iterable<LicenseEntry> entries) async {
         paragraphs.add(paragraph);
       }
     }
-    final name = (entry.packages.toList()..sort(_byName)).join(', ');
+    final name = (licenseOwners(entry).toList()..sort(_byName)).join(', ');
     // Nothing but copyright paragraphs: they hold this name's own text.
     final key = paragraphs.isEmpty
         ? 'only $name'

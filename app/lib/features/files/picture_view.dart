@@ -76,7 +76,7 @@ class _PictureViewState extends ConsumerState<PictureView> {
     _measured = bytes;
     _broken = false;
     _stream?.removeListener(_listener);
-    _stream = MemoryImage(bytes).resolve(ImageConfiguration.empty)..addListener(_listener);
+    _stream = CappedImage.memory(bytes).resolve(ImageConfiguration.empty)..addListener(_listener);
   }
 
   static double _fit(Size free, Size size) => math.min(free.width / size.width, free.height / size.height);
@@ -124,8 +124,8 @@ class _PictureViewState extends ConsumerState<PictureView> {
             SizedBox(
               width: size == null ? null : size.width * grow,
               height: size == null ? null : size.height * grow,
-              child: Image.memory(
-                bytes,
+              child: Image(
+                image: CappedImage.memory(bytes),
                 fit: BoxFit.fill,
                 filterQuality: FilterQuality.medium,
                 gaplessPlayback: true,

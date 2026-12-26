@@ -9,7 +9,7 @@ import 'ink_on_pdf.dart' show pageBox;
 import 'page_space.dart';
 import 'pdf_annots.dart';
 import 'pdf_read.dart';
-import 'pdf_render.dart' show pageSizes;
+import 'pdf_render.dart' show drawable, pageSizes;
 
 // A PDF file opened to show and to write on (docs/formats/PDF.md): PDFium reads it from disk
 // as it needs (a long PDF opens at once: only its cross-reference table is read), a few pages
@@ -55,7 +55,7 @@ final class PdfFile {
   final _pages = <int, (FPDF_PAGE, PdfPageBox, List<PdfInk>)>{};
   static const _keep = 6;
 
-  /// [path] opened (an unfinished update cut off first, [repairTail]); a [PdfProblem] when
+  /// [path] opened (an update the app left unfinished cut off first, [repairTail]); a [PdfProblem] when
   /// PDFium can't open it. [password] opens a locked one ([PdfProblem.password] when it is the
   /// wrong one, or missing); it is only read then, never written on.
   ///
@@ -167,7 +167,7 @@ final class PdfFile {
   /// bytes, row after row. Null when the page can't be loaded.
   Uint8List? render(int index, double scale, int x, int y, int width, int height) {
     final loaded = _page(index);
-    if (loaded == null || width <= 0 || height <= 0) return null;
+    if (loaded == null || !drawable(width, height)) return null;
     final stride = width * 4;
     return using((a) {
       final pixels = a<Uint8>(stride * height);
@@ -314,8 +314,8 @@ bool _sameStart(String path, _Written written, int length) {
 }
 
 /// Cuts off an update the app didn't finish appending to the PDF at [path] (the app stopped
-/// while writing): bytes after the last `%%EOF` that start with an object (`N G obj`). True
-/// when it cut.
+/// while writing): bytes after the last `%%EOF` that start with an object (`N G obj`) and have a stroke of
+/// the app's in them. Another app's bytes stay: opening a PDF doesn't change it. True when it cut.
 bool repairTail(String path) {
   final RandomAccessFile file;
   try {
@@ -361,6 +361,12 @@ bool _cutAfter(String path, RandomAccessFile file, int after, int length) {
   final keep = after + i;
   final text = String.fromCharCodes(rest.sublist(i));
   if (!RegExp(r'^\s*\d+\s+\d+\s+obj\b').hasMatch(text)) return false;
+  file.setPositionSync(keep);
+  if (!String.fromCharCodes(
+    file.readSync((length - keep).clamp(0, 4 << 20)),
+  ).contains('(${PdfInk.idPrefix}')) {
+    return false;
+  }
   try {
     final out = File(path).openSync(mode: FileMode.writeOnlyAppend);
     try {

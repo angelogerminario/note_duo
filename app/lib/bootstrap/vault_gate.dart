@@ -11,6 +11,8 @@ import '../shell/app_menus.dart';
 import '../shell/mac_menu_bar.dart';
 import '../shell/status_bar_axis.dart';
 import '../shell/workspace_screen.dart';
+import 'encryption_changed.dart';
+import 'gate_page.dart';
 import 'update_notice.dart';
 import 'vault_lock_guard.dart';
 
@@ -40,6 +42,9 @@ class VaultGate extends ConsumerWidget {
       },
       AsyncData() => const _Welcome(child: FirstLaunch()),
       AsyncError(error: final VaultLocked locked) => StatusBarAxis(child: LockedVaultScreen(locked: locked)),
+      AsyncError(error: final VaultEncryptionChanged changed) => StatusBarAxis(
+        child: EncryptionChangedScreen(changed: changed),
+      ),
       AsyncError(:final error) => StatusBarAxis(child: OpenFailedScreen(error: error)),
       _ => const StatusBarAxis(child: _OpeningScreen()),
     };
@@ -55,35 +60,6 @@ class _OpeningScreen extends StatelessWidget {
   );
 }
 
-/// A page of the gate: its header (the app's name, Settings at its end), and [children] in a centred,
-/// scrolling column; on the Mac, the menu bar with the app's menu.
-class _GatePage extends StatelessWidget {
-  const _GatePage({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = context.tokens.padding;
-    return MacMenuBar(
-      onSettings: () => openAppSettings(context),
-      child: FScaffold(
-        childPad: false,
-        header: const BandHeader(title: 'Note Duo', suffixes: [SettingsButton()]),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(pad) + MediaQuery.paddingOf(context).copyWith(top: 0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Settings at the end of the band, no bar under it.
 class _BareHeader extends StatelessWidget {
   const _BareHeader();
@@ -95,19 +71,6 @@ class _BareHeader extends StatelessWidget {
       height: TopBand.rowHeightOf(context),
       child: const Align(alignment: AlignmentDirectional.centerEnd, child: SettingsButton()),
     ),
-  );
-}
-
-/// Try Again: open the vault to open at launch once more.
-class _TryAgain extends ConsumerWidget {
-  const _TryAgain({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => FButton(
-    variant: .outline,
-    prefix: const Icon(AppIcons.sync),
-    onPress: () => ref.invalidate(openVaultProvider),
-    child: const Text('Try Again'),
   );
 }
 
@@ -143,7 +106,7 @@ class OpenFailedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gap = context.tokens.gap;
     final name = ref.watch(vaultRegistryProvider).value?.current?.name;
-    return _GatePage(
+    return GatePage(
       children: [
         ErrorAlert(
           key: const Key('vault-open-failed'),
@@ -151,7 +114,7 @@ class OpenFailedScreen extends ConsumerWidget {
           message: describeVaultError(error),
         ),
         SizedBox(height: gap * 1.5),
-        const _TryAgain(),
+        const TryAgain(),
         SizedBox(height: gap * 3),
         const VaultSwitcher(),
       ],
@@ -170,7 +133,7 @@ class LockedVaultScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gap = context.tokens.gap;
     final name = ref.watch(vaultRegistryProvider).value?.current?.name;
-    return _GatePage(
+    return GatePage(
       children: [
         Text(
           name == null ? 'This vault is encrypted' : '“$name” is encrypted',
@@ -186,7 +149,7 @@ class LockedVaultScreen extends ConsumerWidget {
         SizedBox(height: gap * 2),
         KeyEntry(submitTitle: 'Unlock', onKey: ref.read(openVaultProvider.notifier).unlock),
         SizedBox(height: gap * 1.5),
-        const _TryAgain(key: Key('vault-locked-retry')),
+        const TryAgain(key: Key('vault-locked-retry')),
         SizedBox(height: gap * 3),
         const VaultSwitcher(),
       ],

@@ -11,9 +11,12 @@ import 'package:crypto/crypto.dart';
 import 'package:git_dart/git_dart.dart';
 import 'package:path/path.dart' as p;
 
+import '../git_crypt_filter.dart';
 import '../git_errors.dart';
 import '../git_types.dart';
+import 'attribute_rules.dart';
 import 'flat_tree.dart';
+import 'kept_encryption.dart';
 
 const cryptFilterName = 'git-crypt';
 
@@ -29,7 +32,7 @@ const builtInIgnores = [
 ];
 
 final class GitRules {
-  GitRules(this.root, this.gitDir);
+  GitRules(this.root, this.gitDir) : kept = KeptEncryption(gitDir);
   final String root;
   final String gitDir;
   GitFilter? filter;
@@ -38,15 +41,25 @@ final class GitRules {
   /// `filter.<name>.required`): without one, nothing is cleaned or checked out.
   static const requiredFilters = {cryptFilterName};
 
+  /// The rules this device agreed to.
+  final KeptEncryption kept;
+
   Attributes? _attributes;
   int _infoRules = 0;
-  final _loaded = <String>{};
+  var _macros = builtInMacros();
+  bool _ignoreCase = false;
+
+  /// Folder → its .gitattributes, null where there is none; [_seen]: every one read, by the scan too.
+  final _loaded = <String, String?>{};
+  final _seen = <String, String>{};
+  Attributes? _keptAttributes;
 
   /// Re-reads .gitattributes on next use (start of every scan and checkout, and after
   /// one was written).
   void reload() {
-    _attributes = null;
+    _attributes = _keptAttributes = null;
     _loaded.clear();
+    _seen.clear();
   }
 
   /// `.git/info/attributes` wins over every .gitattributes, deeper files over shallower.
@@ -54,19 +67,24 @@ final class GitRules {
     var attributes = _attributes;
     if (attributes == null) {
       final config = _localConfig();
-      attributes = _attributes = Attributes(
+      attributes = _attributes = GitAttributes(
+        macros: _macros = builtInMacros(),
         autocrlf: (config['core.autocrlf'] ?? 'false').toLowerCase(),
         eol: (config['core.eol'] ?? 'native').toLowerCase(),
-      )..addFile(p.join(gitDir, 'info', 'attributes'));
+      );
+      _ignoreCase = config['core.ignorecase']?.toLowerCase() == 'true';
+      // The macros of the root's file first, then those of the local one: both count everywhere.
+      if (readAttributes('') case final text?) readAttributeRules(text, macros: _macros);
+      attributes.rules.addAll(readAttributeRules(_infoText, macros: _macros, ignoreCase: _ignoreCase));
       _infoRules = attributes.rules.length;
     }
     final parts = path.split('/');
     for (var depth = 0; depth < parts.length; depth++) {
       final folder = parts.take(depth).join('/');
-      if (!_loaded.add(folder)) continue;
-      final text = readAttributes(folder);
+      if (_loaded.containsKey(folder)) continue;
+      final text = _loaded[folder] = readAttributes(folder);
       if (text == null) continue;
-      final rules = (Attributes()..addText(text, base: folder)).rules;
+      final rules = readAttributeRules(text, base: folder, macros: _macros, ignoreCase: _ignoreCase);
       attributes.rules.insertAll(attributes.rules.length - _infoRules, rules);
     }
     return attributes;
@@ -75,7 +93,72 @@ final class GitRules {
   /// The .gitattributes of [folder] ("" = root) on disk.
   String? readAttributes(String folder) {
     final file = File(p.join(root, folder, '.gitattributes'));
-    return file.existsSync() ? file.readAsStringSync() : null;
+    // A link is no rules file, as in git: it could point at anything.
+    if (FileSystemEntity.typeSync(file.path, followLinks: false) != FileSystemEntityType.file) return null;
+    return _seen[folder] = utf8.decode(file.readAsBytesSync(), allowMalformed: true);
+  }
+
+  String get _infoText {
+    final file = File(p.join(gitDir, 'info', 'attributes'));
+    return file.existsSync() ? utf8.decode(file.readAsBytesSync(), allowMalformed: true) : '';
+  }
+
+  /// Whether [path] was encrypted by the rules agreed to and isn't by those here now. The files git reads
+  /// first don't count, nor PDFs left out by Note Duo's own lines.
+  bool _lost(String path, String? driver) {
+    final texts = kept.texts;
+    if (texts == null || driver == cryptFilterName) return false;
+    final name = p.posix.basename(path);
+    if (name == '.gitattributes' || name == '.gitignore') return false;
+    if (name.toLowerCase().endsWith('.pdf') && GitCryptFilter.pdfLines.every((_loaded[''] ?? '').split('\n').contains)) {
+      return false;
+    }
+    var attributes = _keptAttributes;
+    if (attributes == null) {
+      final macros = builtInMacros();
+      final folders = texts.keys.toList()..sort((a, b) => _depth(a) - _depth(b));
+      attributes = _keptAttributes = GitAttributes(macros: macros);
+      if (texts[''] case final text?) readAttributeRules(text, macros: macros);
+      final info = readAttributeRules(_infoText, macros: macros, ignoreCase: _ignoreCase);
+      for (final folder in folders) {
+        attributes.rules
+            .addAll(readAttributeRules(texts[folder]!, base: folder, macros: macros, ignoreCase: _ignoreCase));
+      }
+      attributes.rules.addAll(info);
+    }
+    return ContentFilters.driverName(attributes.forPath(path)) == cryptFilterName;
+  }
+
+  static int _depth(String folder) => folder.isEmpty ? 0 : folder.split('/').length;
+
+  /// After a scan of the files [paths]: rules that changed must leave none of them readable
+  /// ([GitEncryptionLost], also for files that haven't changed: the user hears of it at once); those that
+  /// encrypt no less become the agreed ones.
+  void followEncryption(Iterable<String> paths) {
+    if (kept.differs(_seen)) {
+      for (final path in paths) {
+        if (_lost(path, filterName(path))) throw GitEncryptionLost(path);
+      }
+    }
+    kept.follow({..._seen});
+  }
+
+  /// Puts the agreed rules back into the folder; lines about filters in other folders go.
+  void restoreEncryption() {
+    final texts = kept.texts;
+    if (texts == null) return;
+    for (final folder in Directory(root).listSync(recursive: true, followLinks: false)) {
+      if (folder is! File || p.basename(folder.path) != '.gitattributes') continue;
+      final at = p.relative(folder.parent.path, from: root).replaceAll(r'\', '/');
+      if (at == '.' || at == '.git' || at.startsWith('.git/') || texts.containsKey(at)) continue;
+      final lines = LineSplitter.split(readAttributes(at) ?? '');
+      folder.writeAsStringSync('${lines.where((l) => !l.contains('filter') && !l.contains('[attr]')).join('\n')}\n');
+    }
+    texts.forEach((folder, text) {
+      final file = File(p.join(root, folder, '.gitattributes'));
+      if (folder.isEmpty || file.parent.existsSync()) file.writeAsStringSync(text, flush: true);
+    });
+    reload();
   }
 
   /// Only the repository's own config: what the app sees on every device.
@@ -86,10 +169,12 @@ final class GitRules {
 
   String? filterName(String path) => ContentFilters.driverName(_attributesFor(path).forPath(path));
 
-  /// [raw], a file at [path], as git stores it: our filter's clean step, then line endings.
-  Uint8List toGit(String path, Uint8List raw) {
+  /// [raw], a file at [path], as git stores it: our filter's clean step, then line endings. With [keep] (what is
+  /// going to be stored) a file that would lose its encryption is refused: [GitEncryptionLost].
+  Uint8List toGit(String path, Uint8List raw, {bool keep = false}) {
     final attributes = _attributesFor(path);
     final driver = ContentFilters.driverName(attributes.forPath(path));
+    if (keep && _lost(path, driver)) throw GitEncryptionLost(path);
     var data = raw;
     if (driver != null) {
       final installed = filter;
@@ -119,6 +204,7 @@ final class GitRules {
     final installed = filter;
     if (installed == null) return stored;
     final data = smudge(path, stored);
+    if (_lost(path, filterName(path))) throw GitEncryptionLost(path);
     return filterName(path) == installed.name ? _run(path, () => installed.clean(data)) : data;
   }
 
@@ -165,7 +251,8 @@ final class GitRules {
     return {
       'filter': filter?.identity,
       'info': _hash(File(p.join(gitDir, 'info', 'attributes'))),
-      'eol': '${config['core.autocrlf']}|${config['core.eol']}',
+      // The last part: how .gitattributes is read (another way hashes every file again).
+      'eol': '${config['core.autocrlf']}|${config['core.eol']}|${config['core.ignorecase']}|2',
       'attributes': {for (final f in folders) f: _hash(File(p.join(root, f, '.gitattributes')))},
     };
   }

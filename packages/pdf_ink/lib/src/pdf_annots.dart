@@ -95,15 +95,18 @@ InkStroke? strokeFromAppearance(String content, PdfPageBox box) {
     final points = Float64List(numbers.length);
     for (var i = 0; i < numbers.length; i += 3) {
       final (u, v) = box.fromPdf(double.parse(numbers[i]), double.parse(numbers[i + 1]));
+      final pressure = double.parse(numbers[i + 2]);
+      // `NaN` and `Infinity` parse, and can't be drawn.
+      if (!(u.abs() < 1e9 && v.abs() < 1e9 && pressure.isFinite)) return null;
       points
         ..[i] = u
         ..[i + 1] = v
-        ..[i + 2] = double.parse(numbers[i + 2]);
+        ..[i + 2] = pressure;
     }
     return InkStroke(
       tool: InkTool.named(data['t'] as String?),
       color: color is String && color.isNotEmpty ? CanvasColor(color) : null,
-      width: width is num && width > 0 ? width.toDouble() : 3,
+      width: width is num && width > 0 && width < 1e6 ? width.toDouble() : 3,
       points: points,
     );
   } on FormatException {
@@ -152,7 +155,12 @@ PdfInk? readInk(PDFium pdfium, FPDF_ANNOTATION annot, PdfPageBox box, Arena aren
   // annotation with an appearance); the opacity is the annotation's `/CA`.
   final ca = arena<Float>();
   final opacity = pdfium.FPDFAnnot_GetNumberValue(annot, _key('CA', arena), ca) != 0 ? ca.value : 1.0;
-  return PdfInk(id, stroke, argb: fillOfAppearance(content) ?? 0xFF000000, opacity: opacity.clamp(0, 1));
+  return PdfInk(
+    id,
+    stroke,
+    argb: fillOfAppearance(content) ?? 0xFF000000,
+    opacity: opacity.isFinite ? opacity.clamp(0, 1) : 1,
+  );
 }
 
 /// The fill color ([inkAppearance]'s `r g b rg` line) of an appearance stream, opaque.
@@ -162,7 +170,7 @@ int? fillOfAppearance(String content) {
     final parts = line.split(' ');
     if (parts.length != 4) return null;
     final rgb = [for (final p in parts.take(3)) double.tryParse(p)];
-    if (rgb.any((v) => v == null)) return null;
+    if (rgb.any((v) => v == null || !v.isFinite)) return null;
     int byte(double? v) => (v!.clamp(0.0, 1.0) * 255).round();
     return 0xFF000000 | byte(rgb[0]) << 16 | byte(rgb[1]) << 8 | byte(rgb[2]);
   }

@@ -49,6 +49,9 @@ class WebMermaidRenderer implements MermaidRenderer {
 
   final _cache = <(String, MermaidLook, int), MermaidImage>{}; // insertion-ordered: the oldest goes first
   final _inFlight = <(String, MermaidLook, int), Future<MermaidImage>>{};
+
+  /// Diagrams that never got done: not tried again, each try would keep the others waiting.
+  final _endless = <String>{};
   final _pending = <int, Completer<Map<String, Object?>>>{};
   Future<WebViewController>? _engine;
   Future<void> _tail = Future.value();
@@ -66,6 +69,7 @@ class WebMermaidRenderer implements MermaidRenderer {
     final key = _key(source, look, scale);
     if (_cache[key] case final hit?) return Future.value(hit);
     if (key.$1.isEmpty) return Future.error(const MermaidError('The diagram is empty.'));
+    if (_endless.contains(key.$1)) return Future.error(_tooLong);
     // A block body: `remove` returns this very future, and whenComplete would wait on it.
     return _inFlight[key] ??= _queued(key).whenComplete(() {
       _inFlight.remove(key);
@@ -104,7 +108,10 @@ class WebMermaidRenderer implements MermaidRenderer {
     } on TimeoutException {
       _pending.remove(id);
       _engine = null; // a stuck page: the next diagram loads a new one
-      throw const MermaidError('The diagram took too long to draw.');
+      _endless.add(source);
+      // The old one stops working.
+      web.loadHtmlString('').ignore();
+      throw _tooLong;
     }
     if (r['ok'] != true) throw MermaidError(_clean(r['message'] as String?));
     final image = MermaidImage(
@@ -117,6 +124,8 @@ class WebMermaidRenderer implements MermaidRenderer {
     if (_cache.length > _cacheSize) _cache.remove(_cache.keys.first);
     return image;
   }
+
+  static const _tooLong = MermaidError('The diagram took too long to draw.');
 
   Future<WebViewController> _load() async {
     final loaded = Completer<void>();
@@ -145,8 +154,13 @@ class WebMermaidRenderer implements MermaidRenderer {
   }
 
   void _received(JavaScriptMessage message) {
-    final data = jsonDecode(message.message) as Map<String, Object?>;
-    _pending.remove(data['id'])?.complete(data);
+    final Object? data;
+    try {
+      data = jsonDecode(message.message);
+    } on FormatException {
+      return; // not from our page's script
+    }
+    if (data is Map<String, Object?>) _pending.remove(data['id'])?.complete(data);
   }
 
   /// Mermaid's message without its stack and "Parse error on line…" noise kept short.

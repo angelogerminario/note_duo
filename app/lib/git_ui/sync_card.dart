@@ -189,6 +189,10 @@ class _SyncCardState extends ConsumerState<SyncCard> {
       SyncNoAccount() ||
       SyncReadOnly() ||
       SyncRepositoryNotFound() => [pick],
+      SyncEncryptionLost() => [
+        fix('sync-keep-encryption', 'Keep Encrypted', () => _run(sync.keepEncryption)),
+        fix('sync-allow-plain', 'Upload Readable', () => _run(sync.allowUnencrypted), variant: .destructive),
+      ],
       SyncEncryptionLocked() => [open('Enter the Key…', SyncFix.unlock, 'sync-unlock')],
       _ => const [],
     };
@@ -196,7 +200,7 @@ class _SyncCardState extends ConsumerState<SyncCard> {
 
   static IconData _icon(SyncState s) => switch (s.problem) {
     SyncAuthFailed() || SyncForbidden() || SyncNoAccount() => FLucideIcons.keyRound,
-    SyncEncryptionLocked() => AppIcons.encrypted,
+    SyncEncryptionLocked() || SyncEncryptionLost() => AppIcons.encrypted,
     final problem? when !problem.isTemporary => AppIcons.warning,
     _ => syncIcon(s),
   };

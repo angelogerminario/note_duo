@@ -71,6 +71,25 @@ void main() {
     expect(await run.pty.exitCode, _code(0));
   });
 
+  test('endless output waits for its reader, who still gets a turn; it all comes; closing ends it', () async {
+    final pty = await Pty.start('/usr/bin/yes', environment: {'PATH': '/usr/bin:/bin'});
+    var read = 0, turns = 0;
+    final sub = pty.output.listen((bytes) => read += bytes.length);
+    final timer = Timer.periodic(const Duration(milliseconds: 10), (_) => turns++);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(turns, greaterThan(5));
+    sub.pause();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    timer.cancel();
+    expect(read, greaterThan(0));
+    await pty.close().timeout(const Duration(seconds: 5));
+    unawaited(sub.cancel());
+
+    final run = await _start('/bin/sh', ['-c', 'head -c 1000000 /dev/zero | tr "\\0" x; echo; echo end']);
+    await run.until('end');
+    expect('x'.allMatches(run.text.toString()).length, 1000000);
+  });
+
   test('a new size reaches it', () async {
     final run = await _start('/bin/sh', ['-c', 'echo ready; read x; stty size']);
     await run.until('ready');

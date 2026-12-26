@@ -2,6 +2,59 @@ import 'package:test/test.dart';
 import 'package:xterm/core.dart';
 
 void main() {
+  group('Hostile output and pastes', () {
+    test('a paste can not end itself, press a key or run by itself', () {
+      final typed = <String>[];
+      final terminal = Terminal(onOutput: typed.add);
+      terminal.write('\x1b[?2004h');
+      terminal.paste('a\x1b[201~\nb\x03\tc\u009b');
+      expect(typed, ['\x1b[200~a[201~\rb\tc\x1b[201~']);
+
+      typed.clear();
+      terminal.write('\x1b[?2004l');
+      terminal.paste('one\ntwo');
+      expect(typed, ['one\rtwo'], reason: 'nobody to ask');
+      typed.clear();
+      void Function()? yes;
+      terminal.onLinesPasted = (text, paste) => yes = paste;
+      terminal.paste('one\ntwo');
+      expect(typed, isEmpty);
+      yes!();
+      expect(typed, ['one\rtwo']);
+      terminal.paste('three');
+      expect(typed.last, 'three');
+    });
+
+    test('a huge repeat, size, tab stop or string is harmless', () {
+      final terminal = Terminal(maxLines: 1000)..resize(2000, 10);
+      final watch = Stopwatch()..start();
+      terminal.write('a\x1b[2147483647b');
+      terminal.write('\x1b[8;20000;2147483647t');
+      expect((terminal.viewWidth, terminal.viewHeight), (2000, 10));
+      terminal.write('\x1b[1;1500H\x1bH\x1b[g\tx');
+      for (final start in ['\x1b]0;', '\x1bPq', '\x1b[']) {
+        terminal.write(start);
+        for (var i = 0; i < 2000; i++) {
+          terminal.write('1' * 1000);
+        }
+        terminal.write('\x1bc');
+      }
+      terminal.write('fine');
+      expect(terminal.buffer.lines[0].toString(), startsWith('fine'));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+    });
+
+    test('a title in pieces, ended by ST, BEL or another escape', () {
+      final titles = <String>[];
+      final terminal = Terminal(onTitleChange: titles.add);
+      for (final piece in ['\x1b', ']0;o', 'ne\x1b', '\\', '\x1b]2;two\x07', '\x1b]2;three\x1b[31mred']) {
+        terminal.write(piece);
+      }
+      expect(titles, ['one', 'two', 'three']);
+      expect(terminal.buffer.lines[0].toString().trim(), 'red');
+    });
+  });
+
   group('Terminal.inputHandler', () {
     test('can be set to null', () {
       final terminal = Terminal(inputHandler: null);

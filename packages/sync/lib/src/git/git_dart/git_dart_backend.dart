@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:git_crypt/git_crypt.dart' show GitCrypt;
 import 'package:git_dart/git_dart.dart' as gd;
 import 'package:git_dart/git_dart.dart' hide fetch, push;
 import 'package:path/path.dart' as p;
@@ -92,6 +93,13 @@ final class GitDartBackend implements GitBackend, LeavesFilesOut {
       });
   @override
   Future<String?> filterIdentity() => _local(() => _core.rules.filter?.identity);
+
+  @override
+  Future<void> acceptEncryptionRules() => _local(() => _core.rules
+    ..kept.forget()
+    ..reload());
+  @override
+  Future<void> restoreEncryptionRules() => _local(_core.rules.restoreEncryption);
 
   @override
   Future<List<GitChange>> status() => _local(() {
@@ -297,9 +305,19 @@ final class GitDartBackend implements GitBackend, LeavesFilesOut {
           final name = p.posix.basename(e.path);
           return e.isFile && name != '.gitattributes' && name != '.gitignore';
         });
-        final samples = [for (final e in candidates.take(200)) _core.stored(e.id)]
-          ..sort((a, b) => a.length.compareTo(b.length));
-        return samples.take(limit).toList();
+        // Encrypted ones first, looked for past the readable ones: a key is tried on them.
+        final encrypted = <Uint8List>[], plain = <Uint8List>[];
+        for (final (i, e) in candidates.indexed) {
+          if (encrypted.length >= limit && i >= 200) break;
+          final data = _core.stored(e.id);
+          if (GitCrypt.isEncrypted(data)) {
+            encrypted.add(data);
+          } else if (i < 200) {
+            plain.add(data);
+          }
+        }
+        int bySize(Uint8List a, Uint8List b) => a.length.compareTo(b.length);
+        return [...encrypted..sort(bySize), ...plain..sort(bySize)].take(limit).toList();
       });
 
   @override

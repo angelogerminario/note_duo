@@ -74,6 +74,10 @@ base class FakeSync implements VaultSync {
   Future<void> mergeRewrittenRemote() async => calls.add('merge');
   @override
   Future<void> resetToRemote() async => calls.add('reset');
+  @override
+  Future<void> keepEncryption() async => calls.add('keep encryption');
+  @override
+  Future<void> allowUnencrypted() async => calls.add('allow unencrypted');
 
   /// Every settings change, applied to the state.
   final settingsLog = <GitVaultSettings>[];

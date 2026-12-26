@@ -36,12 +36,18 @@ class EscapeParser {
   void _process() {
     while (_queue.isNotEmpty) {
       tokenBegin = _queue.totalConsumed;
+      if (_string != null) {
+        if (!_readString()) return;
+        continue;
+      }
       final char = _queue.consume();
 
       if (char == Ascii.ESC) {
         final processed = _processEscape();
         if (!processed) {
-          _queue.rollback(tokenEnd - tokenBegin);
+          // Read again with what comes next; one this long is no sequence.
+          final length = tokenEnd - tokenBegin;
+          if (length <= _kMaxSequence) _queue.rollback(length);
           return;
         }
       } else {
@@ -78,7 +84,8 @@ class EscapeParser {
         escapeChar == 0x5f /* _: APC */ ||
         escapeChar == 0x5e /* ^: PM */ ||
         escapeChar == 0x58 /* X: SOS */) {
-      return _skipString();
+      _string = _StringKind.skipped;
+      return true;
     }
 
     // ESC, intermediates, one last character (a character set not known here,
@@ -105,20 +112,44 @@ class EscapeParser {
     return escapeHandler();
   }
 
-  /// Skips a string up to its end (ST: ESC \\, or BEL); false when that hasn't
-  /// come yet.
-  bool _skipString() {
+  /// The string being read, which may come in many chunks; null outside one.
+  _StringKind? _string;
+
+  final _oscText = StringBuffer();
+
+  /// Reads on in [_string] up to its end: ST (ESC \\) or BEL; CAN and SUB drop
+  /// it, and any other escape ends it and starts its own sequence, as in
+  /// xterm.js. False when the last character waits for the next chunk.
+  bool _readString() {
+    final kind = _string;
     while (_queue.isNotEmpty) {
       final char = _queue.consume();
-      if (char == Ascii.BEL) return true;
-      if (char != Ascii.ESC) continue;
-      if (_queue.isEmpty) return false;
-      if (_queue.peek() == Ascii.backslash) {
-        _queue.consume();
+      if (char == 0x18 /* CAN */ || char == 0x1a /* SUB */) {
+        _string = null;
         return true;
       }
+      if (char == Ascii.ESC) {
+        if (_queue.isEmpty) {
+          _queue.rollback();
+          return false;
+        }
+        if (_queue.peek() == Ascii.backslash) {
+          _queue.consume();
+        } else {
+          _queue.rollback();
+        }
+      } else if (char != Ascii.BEL) {
+        // Past its end one more is kept, so that a cut one isn't acted on.
+        if (kind == _StringKind.osc && _oscText.length <= _kMaxOsc) {
+          _oscText.writeCharCode(char);
+        }
+        continue;
+      }
+      _string = null;
+      if (kind == _StringKind.osc && _oscText.length <= _kMaxOsc) _endOsc();
+      return true;
     }
-    return false;
+    return true;
   }
 
   late final _sbcHandlers = FastLookupTable<_SbcHandler>({
@@ -784,13 +815,7 @@ class EscapeParser {
       case 7: // Refresh/Redraw Terminal Window
         return;
       case 8: // Set Terminal Window Size (in characters)
-        // This CSI contains 2 more parameters: width and height.
-        if (_csi.params.length != 3) {
-          return;
-        }
-        final rows = _csi.params[1];
-        final cols = _csi.params[2];
-        handler.resize(cols, rows);
+        // The view owns the size: a huge one from a program used up the memory.
         return;
       // Window handling is currently no in the scope of the package.
       case 9: // Maximize Terminal Window
@@ -1067,83 +1092,44 @@ class EscapeParser {
   /// Parse a OSC sequence from the queue. Returns true if a sequence was
   /// found and handled.
   bool _escHandleOSC() {
-    final consumed = _consumeOsc();
-    if (!consumed) {
-      return false;
-    }
+    _oscText.clear();
+    _string = _StringKind.osc;
+    return true;
+  }
 
-    if (_osc.isEmpty) {
-      return true;
-    }
+  void _endOsc() {
+    final osc = _oscText.toString().split(';');
+    _oscText.clear();
 
     // Common OSCs
-    if (_osc.length >= 2) {
-      final ps = _osc[0];
-      final pt = _osc[1];
+    if (osc.length >= 2) {
+      final ps = osc[0];
+      final pt = osc[1];
 
       switch (ps) {
         case '0':
           handler.setTitle(pt);
           handler.setIconName(pt);
-          return true;
+          return;
         case '1':
           handler.setIconName(pt);
-          return true;
+          return;
         case '2':
           handler.setTitle(pt);
-          return true;
+          return;
       }
     }
 
     // Private extensions
-    handler.unknownOSC(_osc[0], _osc.sublist(1));
-
-    return true;
-  }
-
-  final _osc = <String>[];
-
-  bool _consumeOsc() {
-    _osc.clear();
-    final param = StringBuffer();
-
-    while (true) {
-      if (_queue.isEmpty) {
-        return false;
-      }
-
-      final char = _queue.consume();
-
-      // OSC terminates with BEL
-      if (char == Ascii.BEL) {
-        _osc.add(param.toString());
-        return true;
-      }
-
-      /// OSC terminates with ST
-      if (char == Ascii.ESC) {
-        if (_queue.isEmpty) {
-          return false;
-        }
-
-        if (_queue.consume() == Ascii.backslash) {
-          _osc.add(param.toString());
-        }
-
-        return true;
-      }
-
-      /// Parse next parameter
-      if (char == Ascii.semicolon) {
-        _osc.add(param.toString());
-        param.clear();
-        continue;
-      }
-
-      param.writeCharCode(char);
-    }
+    handler.unknownOSC(osc[0], osc.sublist(1));
   }
 }
+
+enum _StringKind { osc, skipped }
+
+/// The longest string (a title) and the longest sequence that are read.
+const _kMaxOsc = 65536;
+const _kMaxSequence = 4096;
 
 class _Csi {
   _Csi({

@@ -148,11 +148,10 @@ class _PictureState extends State<_Picture> {
             child: FutureBuilder(
               future: _bytes,
               builder: (context, loaded) => switch (loaded.data) {
-                final bytes? => Image.memory(
-                  bytes,
-                  fit: BoxFit.cover,
+                final bytes? => Image(
                   // A miniature's worth: a photo whole would take tens of megabytes.
-                  cacheWidth: 360,
+                  image: CappedImage.memory(bytes, width: 360),
+                  fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
                 null => const SizedBox.shrink(),

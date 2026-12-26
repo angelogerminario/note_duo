@@ -46,6 +46,9 @@ final class RefusingFileSystem implements FileSystem {
   }
 
   @override
+  Future<bool> leadsOut(String path) => _files.leadsOut(path);
+
+  @override
   Future<void> createFolder(String path) => _files.createFolder(path);
 
   @override

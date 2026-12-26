@@ -183,10 +183,12 @@ class _Small extends ConsumerWidget {
           bytes,
           errorBuilder: (_, _, _) => none,
         ),
-        _ => Image.memory(
-          bytes,
+        _ => Image(
+          image: CappedImage.memory(
+            bytes,
+            height: (PictureStrip.square * MediaQuery.devicePixelRatioOf(context)).round() * 2,
+          ),
           fit: sheet == null ? BoxFit.cover : BoxFit.contain,
-          cacheHeight: (PictureStrip.square * MediaQuery.devicePixelRatioOf(context)).round() * 2,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => none,
         ),

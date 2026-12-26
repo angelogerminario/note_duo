@@ -269,8 +269,8 @@ class _PageImage extends ConsumerWidget {
     final file = VaultPath.tryParse(path);
     final Uint8List? bytes = file == null ? null : ref.watch(canvasFileBytesProvider(file)).value;
     if (bytes == null) return const SizedBox.expand();
-    return Image.memory(
-      bytes,
+    return Image(
+      image: CappedImage.memory(bytes),
       key: const Key('paper-image'),
       fit: BoxFit.cover,
       gaplessPlayback: true,

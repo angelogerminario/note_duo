@@ -115,6 +115,8 @@ final class InkStroke {
     return out.toString();
   }
 
+  static const _farthest = 1000000000000;
+
   /// Null when [text] isn't a list of integer triples.
   static Float64List? parsePoints(String text) {
     final numbers = <int>[];
@@ -149,6 +151,8 @@ final class InkStroke {
       x += numbers[j];
       y += numbers[j + 1];
       p += numbers[j + 2];
+      // Past any canvas, or past what an int holds.
+      if (x.abs() > _farthest || y.abs() > _farthest) return null;
       out[j] = x / 10;
       out[j + 1] = y / 10;
       out[j + 2] = p.clamp(0, 255) / 255;

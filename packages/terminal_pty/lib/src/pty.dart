@@ -62,6 +62,7 @@ abstract interface class Pty {
   int get pid;
 
   /// What it prints (and the terminal echoes), as it comes; done when it has exited.
+  /// Not read, or paused, it makes the program wait after a while, as a terminal does.
   Stream<Uint8List> get output;
 
   /// Its exit code once it has exited: negative for the signal that ended it (macOS, Linux);

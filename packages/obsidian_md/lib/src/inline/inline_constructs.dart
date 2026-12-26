@@ -34,6 +34,7 @@ extension on _InlineParser {
     while (x < b) {
       if (at(x) != backtick) {
         x++;
+        if (!_looked(1)) return null;
         continue;
       }
       var y = x;
@@ -84,6 +85,7 @@ extension on _InlineParser {
         }
         x++;
       }
+      _looked(x - p);
       return null;
     }
     if (p + 1 >= b || isWhitespace(at(p + 1))) return null;
@@ -106,6 +108,7 @@ extension on _InlineParser {
       }
       x++;
     }
+    _looked(x - p);
     return null;
   }
 
@@ -113,6 +116,7 @@ extension on _InlineParser {
   _Hit inlineComment(int p, int b) {
     if (p + 1 >= b || at(p + 1) != percent) return null;
     final close = s.indexOf('%%', p + 2);
+    if (!_looked((close < 0 ? s.length : close) - p)) return null;
     if (close < 0 || close + 2 > b) return null;
     return (
       InlineNode(
@@ -156,7 +160,7 @@ extension on _InlineParser {
     while (q < b && at(q) != gt && at(q) != lt && !isWhitespace(at(q))) {
       q++;
     }
-    if (q >= b || at(q) != gt || !_angleEmail.hasMatch(s.substring(p + 1, q))) return null;
+    if (!_looked(q - p) || q >= b || at(q) != gt || !_angleEmail.hasMatch(s.substring(p + 1, q))) return null;
     return node(q);
   }
 
@@ -184,7 +188,7 @@ extension on _InlineParser {
         while (t < b && at(t) != c) {
           t++;
         }
-        if (t >= b) return null;
+        if (!_looked(t - q) || t >= b) return null;
         q = t;
       }
       q++;

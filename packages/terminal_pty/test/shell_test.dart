@@ -77,6 +77,14 @@ void main() {
     expect(shellEnvironment('windows', {'PATH': 'x'}), isNull);
   });
 
+  test('a dropped name with a control character is not typed; PowerShell’s curly quotes are doubled', () {
+    for (final name in ['a\x03b', 'a\nb', 'a\x1b', 'a\u009b']) {
+      expect(canTypePath(name), isFalse, reason: name.codeUnits.toString());
+    }
+    expect(canTypePath('/a/Größe 1 ’x’.md'), isTrue);
+    expect(shellPaths('windows', ['a’;calc;‘.txt']), "'a’’;calc;‘‘.txt' ");
+  });
+
   test('windowsCommandLine quotes as the C runtime reads back', () {
     expect(windowsCommandLine('pwsh.exe', ['-NoLogo']), 'pwsh.exe -NoLogo');
     expect(

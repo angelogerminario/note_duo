@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vault/vault.dart';
 
+import '../../design/design.dart';
 import '../../services/services.dart';
 import '../../services/settled_changes.dart';
 
@@ -23,7 +24,7 @@ final pictureSizeProvider = FutureProvider.autoDispose.family<Size?, VaultPath>(
   if (bytes.isEmpty) return null;
   final size = Completer<Size?>();
   // The page's own picture where it shows: it is decoded once.
-  final stream = MemoryImage(bytes).resolve(ImageConfiguration.empty);
+  final stream = CappedImage.memory(bytes).resolve(ImageConfiguration.empty);
   final listener = ImageStreamListener((info, _) {
     if (!size.isCompleted) size.complete(Size(info.image.width.toDouble(), info.image.height.toDouble()));
     info.dispose();

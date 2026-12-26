@@ -88,6 +88,27 @@ void main() {
     expect(c.read(vaultLockProvider).isCovered, isFalse);
   });
 
+  test('a clock turned back locks; the delay and the key are confirmed while the lock is on', () async {
+    final auth = FakeDeviceAuth();
+    final c = await launch('v', auth);
+    final lock = c.read(vaultLockProvider.notifier);
+    expect(await lock.confirm('Show the key'), isTrue);
+    expect(auth.reasons, isEmpty, reason: 'no lock: not asked');
+
+    await lock.setEnabled(true);
+    expect(await lock.setRequireAfter(3600), isTrue);
+    expect(auth.reasons.last, 'Change the vault lock');
+    lock.didEnterBackground();
+    now = now.subtract(const Duration(minutes: 5));
+    lock.didBecomeActive();
+    expect(c.read(vaultLockProvider).isLocked, isTrue);
+
+    auth.succeeds = false;
+    expect(await lock.setRequireAfter(0), isFalse);
+    expect(c.read(vaultLockProvider).settings.requireAfter, 3600);
+    expect(await lock.confirm('Show the key'), isFalse);
+  });
+
   test('a change Face ID refuses, or with no passcode, is not made; asks once by itself', () async {
     final auth = FakeDeviceAuth(succeeds: false);
     final c = await launch('v', auth);

@@ -43,6 +43,11 @@ void main() {
     expect(PdfTiles.levelFor(0.3), 0.5);
     expect(PdfTiles.levelFor(500), PdfTiles.maxLevel);
     expect(PdfTiles.smallLevel(612, 792), 0.5);
+    for (final (w, h) in [(1e7, 1e7), (1e7, 1.0), (0.0, 0.0), (3e5, 2e5)]) {
+      final level = PdfTiles.smallLevel(w, h);
+      final (_, _, pw, ph) = PdfTiles.pixels((page: 0, level: level, column: -1, row: -1), w, h);
+      expect(pw <= PdfTiles.small && ph <= PdfTiles.small, isTrue, reason: '$w × $h points: $pw × $ph');
+    }
   });
 
   test('a page is drawn whole while small, else in tiles; the middle of the view first', () {

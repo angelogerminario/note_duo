@@ -111,6 +111,9 @@ final class MemoryFileSystem implements FileSystem {
   }
 
   @override
+  Future<bool> leadsOut(String path) async => false;
+
+  @override
   Future<void> createFolder(String path) async {
     if (path.isEmpty) return;
     final existing = _nodes[_key(path)];

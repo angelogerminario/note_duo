@@ -8,6 +8,7 @@ import 'package:git_crypt/git_crypt.dart';
 import 'package:note_duo/platform/file_protection.dart';
 import 'package:note_duo/services/services.dart';
 import 'package:note_duo/shell/workspace_screen.dart';
+import 'package:vault/vault.dart';
 
 import '../bootstrap/locked_vault_test.dart' show encryptedVault;
 import '../bootstrap/support.dart';
@@ -44,7 +45,25 @@ void main() {
 
     await encryptionOf(tester).turnOff();
     await tester.pumpAndSettle();
-    expect(protection.calls, [unlessOpen, byDefault]);
+    expect(protection.calls.where((c) => c.$1 == '/memory/Alpha'), [unlessOpen, byDefault]);
+    expect(protection.calls.last, byDefault);
+    await closeApp(tester);
+  });
+
+  testWidgets('a file that comes later is protected too', (tester) async {
+    final host = FakeVaultHost()..files['a'] = await encryptedVault(record);
+    await host.keys.save(record);
+    final protection = FakeFileProtection();
+    await pumpNoteDuo(
+      tester,
+      host,
+      MemoryVaultRegistryStore(const VaultList([vaultA], 'a')),
+      protection: protection,
+    );
+    protection.calls.clear();
+    await encryptionOf(tester).vault.writeText(VaultPath('New.md'), 'new');
+    await tester.pumpAndSettle();
+    expect(protection.calls, [('/memory/Alpha/New.md', ProtectionClass.completeUnlessOpen)]);
     await closeApp(tester);
   });
 

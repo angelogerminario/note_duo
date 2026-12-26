@@ -54,11 +54,12 @@ class PdfTiles extends ChangeNotifier {
     return math.pow(2, (math.log(p) / math.ln2 - 1e-9).ceil()).toDouble();
   }
 
-  /// The small drawing's level for a page of [width] × [height] points.
+  /// The small drawing's level for a page of [width] × [height] points. Under [minLevel] for a page of
+  /// kilometers, which a file may claim: the drawing stays small.
   static double smallLevel(double width, double height) {
     final side = math.max(width, height);
     if (side <= 0) return 1;
-    return math.pow(2, (math.log(small / side) / math.ln2).floor()).toDouble().clamp(minLevel, maxLevel);
+    return math.pow(2, (math.log(small / side) / math.ln2).floor()).toDouble().clamp(0.0, maxLevel);
   }
 
   /// The pixels a tile covers in the page's drawing at its level: `x, y, width, height`.

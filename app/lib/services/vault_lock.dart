@@ -157,7 +157,8 @@ class VaultLock extends Notifier<VaultLockState> {
     final since = _backgroundedAt;
     if (since != null && state.settings.isEnabled && !state.isLocked) {
       final away = ref.read(lockClockProvider)().difference(since);
-      if (away >= Duration(seconds: state.settings.requireAfter)) _lockNow();
+      // Less than nothing: the clock was turned back meanwhile.
+      if (away.isNegative || away >= Duration(seconds: state.settings.requireAfter)) _lockNow();
     }
     _backgroundedAt = null;
     state = state.copyWith(isObscured: false);
@@ -202,7 +203,20 @@ class VaultLock extends Notifier<VaultLockState> {
     return true;
   }
 
-  Future<void> setRequireAfter(int seconds) => _save(state.settings.copyWith(requireAfter: seconds));
+  /// How long the app may be away; a longer time would keep a vault open, so it is confirmed too.
+  Future<bool> setRequireAfter(int seconds) async {
+    if (seconds == state.settings.requireAfter) return true;
+    if (!await confirm('Change the vault lock')) return false;
+    await _save(state.settings.copyWith(requireAfter: seconds));
+    return true;
+  }
+
+  /// Asks for Face ID or the passcode when the lock is on, before the vault's key is shown or saved
+  /// to a file. True without a lock.
+  Future<bool> confirm(String reason) async {
+    if (!state.settings.isEnabled) return true;
+    return await _auth.authenticate(reason) && ref.mounted;
+  }
 
   Future<void> _save(VaultLockSettings settings) async {
     final id = _id;

@@ -87,14 +87,22 @@ final class KeychainVaultKeyStore implements VaultKeyStore {
 
   @override
   Future<void> save(VaultKeyRecord record) async {
-    await remove(record.fingerprint);
     final value = VaultKeyCodec.encode(record);
+    // Written over the one before, never deleted first: a write that fails leaves that one.
     try {
       await _synced.write(key: record.fingerprint, value: value);
     } on PlatformException {
       await _local.write(key: record.fingerprint, value: value);
       await _list(add: record.fingerprint);
+      return;
     }
+    // One copy only: the synced one.
+    try {
+      await _local.delete(key: record.fingerprint);
+    } on PlatformException {
+      // Not there.
+    }
+    await _list(remove: record.fingerprint);
   }
 
   @override

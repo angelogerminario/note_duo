@@ -111,11 +111,23 @@ class _EncryptionPageState extends ConsumerState<EncryptionPage> with BusyState 
           'can reach, not inside the vault.',
       action: 'Export',
     );
-    if (!sure || !mounted) return;
+    if (!sure || !mounted || !await _confirmed('Export the vault’s key') || !mounted) return;
     await _run(() async {
       final saved = await ref.read(keyFilesProvider).save('$vaultName key', record.key.keyFile);
       if (saved && mounted) setState(() => _notice = 'The key file was exported.');
     });
+  }
+
+  /// With the vault lock on, Face ID or the passcode comes before the key.
+  Future<bool> _confirmed(String reason) async {
+    final ok = await ref.read(vaultLockProvider.notifier).confirm(reason);
+    if (!ok && mounted) setState(() => _notice = 'Couldn’t confirm it’s you.');
+    return ok;
+  }
+
+  Future<void> _showKey() async {
+    setState(() => _notice = null);
+    if (await _confirmed('Show the recovery phrase') && mounted) setState(() => _showPhrase = true);
   }
 
   void _main() {
@@ -326,16 +338,16 @@ class _EncryptionPageState extends ConsumerState<EncryptionPage> with BusyState 
           key: const Key('encryption-show-phrase'),
           variant: .outline,
           prefix: const Icon(AppIcons.show),
-          onPress: () => setState(() => _showPhrase = true),
+          onPress: () => unawaited(_showKey()),
           child: const Text('Show Recovery Phrase…'),
         ),
     if (record != null)
-        FButton(
-          key: const Key('encryption-export'),
-          variant: .outline,
-          prefix: const Icon(FLucideIcons.fileKey),
-          onPress: () => _export(record, vaultName),
-          child: const Text('Export Key File…'),
-        ),
+      FButton(
+        key: const Key('encryption-export'),
+        variant: .outline,
+        prefix: const Icon(FLucideIcons.fileKey),
+        onPress: () => _export(record, vaultName),
+        child: const Text('Export Key File…'),
+      ),
   ];
 }

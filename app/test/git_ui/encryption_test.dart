@@ -118,6 +118,38 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('with the vault lock on, the phrase and the key file come after Face ID', (tester) async {
+    final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+    final files = FakeKeyFiles();
+    final auth = FakeDeviceAuth();
+    await pumpNoteDuo(
+      tester,
+      FakeVaultHost(),
+      MemoryVaultRegistryStore(const VaultList([vaultA], 'a')),
+      sync: FakeSync(state(encrypted: true))..key = record,
+      keyFiles: files,
+      auth: auth,
+      preferences: MemoryPreferencesStore({
+        'vaultLock': {
+          'a': {'isEnabled': true, 'requireAfter': 0},
+        },
+      }),
+    );
+    await openEncryption(tester);
+    auth.succeeds = false;
+    await tapKey(tester, 'encryption-show-phrase');
+    expect(key('phrase-grid'), findsNothing);
+    expect(find.text('Couldn’t confirm it’s you.'), findsOneWidget);
+    await tapKey(tester, 'encryption-export');
+    await tapKey(tester, 'encryption-export-confirm');
+    expect(files.saved, isEmpty);
+
+    auth.succeeds = true;
+    await tapKey(tester, 'encryption-show-phrase');
+    expect(gridWord(tester, 0), record.phrase!.words.first);
+    await closeApp(tester);
+  });
+
   testWidgets('locked: the panel leads to Unlock; a wrong key is said, the right key file opens it', (
     tester,
   ) async {

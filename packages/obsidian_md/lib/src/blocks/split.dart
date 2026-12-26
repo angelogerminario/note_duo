@@ -56,6 +56,10 @@ final class _Splitter {
   /// to one of them is a quote inside that item (CommonMark §5.2).
   final _itemColumns = <int>[];
 
+  /// What was looked for in vain, by its mark and quote level: no fence of `length` or more (no `$$`)
+  /// ends one before line `until`. Thousands of unclosed ones would each look down the whole note.
+  final _noEnd = <(String, int), ({int length, int until})>{};
+
   /// Whether there is a line [i].
   bool _has(int i) {
     while (lines.length <= i) {

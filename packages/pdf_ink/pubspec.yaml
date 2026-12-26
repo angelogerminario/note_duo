@@ -9,7 +9,7 @@ environment:
 dependencies:
   ffi: ^2.1.0
   json_canvas: any
-  pdfium_dart: ^0.2.5
+  pdfium_dart: ^0.4.3
 
 dev_dependencies:
   test: ^1.26.0

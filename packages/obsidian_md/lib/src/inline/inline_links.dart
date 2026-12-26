@@ -9,10 +9,13 @@ extension on _InlineParser {
     var x = st;
     while (x + 1 < b) {
       if (at(x) == rbracket && at(x + 1) == rbracket) break;
-      if (at(x) == lbracket && at(x + 1) == lbracket) return null;
+      if (at(x) == lbracket && at(x + 1) == lbracket) {
+        _looked(x - st);
+        return null;
+      }
       x++;
     }
-    if (x + 1 >= b || x == st) return null;
+    if (!_looked(x - st) || x + 1 >= b || x == st) return null;
     var sepStart = -1, sepEnd = -1;
     for (var k = st; k < x; k++) {
       if (at(k) == pipe) {
@@ -65,7 +68,7 @@ extension on _InlineParser {
     while (q < b && at(q) != rbracket && at(q) != lbracket && !isWhitespace(at(q))) {
       q++;
     }
-    if (q >= b || at(q) != rbracket || q == p + 2) return null;
+    if (!_looked(q - p) || q >= b || at(q) != rbracket || q == p + 2) return null;
     return (
       InlineNode(
         InlineKind.footnoteRef,
@@ -96,7 +99,7 @@ extension on _InlineParser {
   /// Index of the `]` closing an already-read `[`, skipping escapes and code spans.
   int? closingBracket(int from, int b) {
     var depth = 1, q = from;
-    while (q < b) {
+    while (q < b && _looked(1)) {
       final c = at(q);
       if (c == backslash) {
         q += 2;
@@ -224,6 +227,7 @@ extension on _InlineParser {
       }
       de = q < b ? q : b;
     }
+    if (!_looked(q - x)) return null;
     skipWs();
     String? title;
     if (q < b && q > de && (at(q) == dquote || at(q) == squote || at(q) == lparen)) {
@@ -233,7 +237,7 @@ extension on _InlineParser {
         if (at(t) == backslash) t++;
         t++;
       }
-      if (t >= b) return null;
+      if (!_looked(t - q) || t >= b) return null;
       title = unescapeMarkdown(s.substring(q + 1, t));
       q = t + 1;
       skipWs();

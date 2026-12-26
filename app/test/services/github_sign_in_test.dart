@@ -36,6 +36,11 @@ final class FakeGitHub {
       (await request.response.detachSocket(writeHeaders: false)).destroy();
       return;
     }
+    // One that never gets its answer.
+    if (request.uri.path == '/login/oauth/access_token' && polls.firstOrNull?['silent'] == true) {
+      polls.removeAt(0);
+      return;
+    }
     final Map<String, Object?> json = switch ((request.uri.path, form['grant_type'])) {
       ('/login/device/code', _) => {
         'device_code': 'dev-1',
@@ -127,6 +132,16 @@ void main() {
     final code = await flow.start();
     expect((await flow.poll(code))!.access, 'a1');
     expect(waits, hasLength(4));
+  });
+
+  test('a poll that never gets an answer (the app was behind the browser): asked again', () async {
+    github.polls.add({'silent': true});
+    final patient = GitHubDeviceFlow(
+      flow.app,
+      wait: (_) async {},
+      answerWithin: const Duration(milliseconds: 200),
+    );
+    expect((await patient.poll(await patient.start()))?.access, 'a1');
   });
 
   test('out of time while GitHub is out of reach: that is what is said', () async {

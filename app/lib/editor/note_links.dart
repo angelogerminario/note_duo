@@ -5,7 +5,7 @@ import 'package:obsidian_md/obsidian_md.dart' show WikiTarget, blockSection, hea
 import 'package:vault/vault.dart';
 import 'package:vault_index/vault_index.dart';
 
-import '../platform/file_views.dart' show openLink;
+import '../platform/link_opener.dart';
 import '../platform/pasteboard.dart';
 import '../platform/photo_picker.dart';
 import '../services/services.dart';
@@ -260,11 +260,37 @@ class WorkspaceLinks implements LinkHost {
   /// A missing note's name: the link's last path component (`[[Folder/Idea]]` → "Idea").
   static String _name(WikiTarget target) => target.target.split('/').last.replaceAll(RegExp(r'\.md$'), '');
 
-  /// Opens [url] in the browser (a bare `www.` link gets `https://`); a tab opens nothing.
-  static Future<Destination?> _launch(String url) async {
+  /// Opens [url] in the browser (a bare address gets `https://`), or the vault's file it names
+  /// (`[Plan](Plan.md)`: it went to a website of that name).
+  Future<Destination?> _launch(String url) async {
+    if (!url.contains(':')) {
+      final (address, anchor) = switch (url.indexOf('#')) {
+        final i when i >= 0 => (url.substring(0, i), url.substring(i + 1)),
+        _ => (url, null),
+      };
+      final path = await _fileNamed(address);
+      if (path != null) {
+        return path.kind == VaultItemKind.note
+            ? NoteDestination(path, anchor: anchor == null || anchor.isEmpty ? null : anchor)
+            : Destination.open(path, path.kind);
+      }
+      // A note's name is no website's.
+      if (address.toLowerCase().endsWith('.md')) return null;
+    }
     final uri = Uri.tryParse(url.contains(':') ? url : 'https://$url');
-    if (uri != null) await openLink(uri);
+    if (uri != null) await _container.read(linkOpenerProvider)(uri);
     return null;
+  }
+
+  Future<VaultPath?> _fileNamed(String address) async {
+    if (address.isEmpty || address.startsWith('www.')) return null;
+    String name;
+    try {
+      name = Uri.decodeComponent(address);
+    } on ArgumentError {
+      name = address;
+    }
+    return _session?.index.resolve(name, from: from);
   }
 }
 

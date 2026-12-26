@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:xterm/src/base/observable.dart';
 import 'package:xterm/src/core/buffer/buffer.dart';
@@ -398,13 +398,25 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   void paste(String text) {
     // A line ends as the Return key does, whatever it was copied from.
     text = text.replaceAll(RegExp(r'\r?\n'), '\r');
+    // A control character would be a key pressed, and an escape could end the
+    // bracketed paste early: what comes after it would run.
+    text = text.replaceAll(_controls, '');
 
+    final ask = onLinesPasted;
     if (_bracketedPasteMode) {
       onOutput?.call(_emitter.bracketedPaste(text));
+    } else if (ask != null && text.contains('\r')) {
+      ask(text, () => textInput(text));
     } else {
       textInput(text);
     }
   }
+
+  static final _controls = RegExp(r'[\x00-\x08\x0a-\x0c\x0e-\x1f\x7f-\x9f]');
+
+  /// Asked before text with line ends is pasted into a program without
+  /// bracketed paste, which runs each line at once; `paste` pastes it.
+  void Function(String text, void Function() paste)? onLinesPasted;
 
   // Handle a mouse event and return true if it was handled.
   bool mouseInput(
@@ -571,6 +583,8 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
       return;
     }
 
+    // More than a screen of it changes nothing that is seen.
+    count = min(count, _viewWidth * _viewHeight);
     for (var i = 0; i < count; i++) {
       _buffer.writeChar(_precedingCodepoint);
     }

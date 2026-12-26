@@ -14,6 +14,7 @@ import 'package:note_duo/services/git/vault_keys.dart';
 /// (errSecParam, -50: what a file-based keychain answers).
 final class _LoginKeychain extends Fake implements FlutterSecureStorage {
   final items = <String, String>{};
+  bool full = false;
 
   @override
   Future<String?> read({
@@ -36,7 +37,10 @@ final class _LoginKeychain extends Fake implements FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) async => value == null ? items.remove(key) : items[key] = value;
+  }) async {
+    if (full) throw PlatformException(code: 'full');
+    value == null ? items.remove(key) : items[key] = value;
+  }
 
   @override
   Future<void> delete({
@@ -160,6 +164,16 @@ void main() {
       await next.remove(phrase.fingerprint);
       expect(await next.all(), [file]);
       expect(await next.byFingerprint(phrase.fingerprint), isNull);
+    });
+
+    test('a key that can’t be written leaves the one before', () async {
+      final login = _LoginKeychain();
+      final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+      final store = KeychainVaultKeyStore(synced: _NoSyncedKeychain(), local: login);
+      await store.save(record);
+      login.full = true;
+      await expectLater(store.save(record), throwsA(isA<PlatformException>()));
+      expect(await store.byFingerprint(record.fingerprint), record);
     });
 
     test('a key saved before the list of keys is found by its fingerprint, then listed', () async {

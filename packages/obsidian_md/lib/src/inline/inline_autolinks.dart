@@ -69,7 +69,7 @@ extension on _InlineParser {
       }
       q++;
     }
-    return last > 0 || beforeLast > 0 ? -1 : q;
+    return !_looked(q - p) || last > 0 || beforeLast > 0 ? -1 : q;
   }
 
   /// [q] with the URL's trailing punctuation dropped, back to [min] at most.
@@ -136,7 +136,7 @@ extension on _InlineParser {
       }
       end++;
     }
-    if (dots == 0 || !_isAsciiAlnum(at(end - 1))) return null;
+    if (!_looked(end - start) || dots == 0 || !_isAsciiAlnum(at(end - 1))) return null;
     return SourceRange(start, end);
   }
 

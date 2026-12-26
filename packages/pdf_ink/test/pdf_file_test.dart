@@ -199,13 +199,47 @@ void main() {
   test('an update cut short is cut off when the PDF opens; other endings stay', () {
     final path = _pdfFile([(w: 200, h: 200, turns: 0)]);
     final length = File(path).lengthSync();
-    File(path).writeAsStringSync('\r\n7 0 obj\r\n<</Type/Annot/Subt', mode: FileMode.append);
+    File(path).writeAsStringSync('\r\n7 0 obj\r\n<</Type/Annot/NM(nd-a)/Subt', mode: FileMode.append);
     expect(repairTail(path), isTrue);
     expect(File(path).lengthSync(), length);
     expect(repairTail(path), isFalse);
     File(path).writeAsStringSync('\n\n', mode: FileMode.append);
     expect(repairTail(path), isFalse, reason: 'blank lines after %%EOF aren’t an update');
     expect(File(path).lengthSync(), length + 2);
+  });
+
+  test('opening a PDF another program left unfinished changes nothing, and it can be written on', () {
+    final path = _pdfFile([(w: 200, h: 200, turns: 0)]);
+    File(path).writeAsStringSync('\n7 0 obj\n<</Type/Page/Conte', mode: FileMode.append);
+    final before = File(path).readAsBytesSync();
+    _open(path).close();
+    expect(File(path).readAsBytesSync(), before);
+    final saved = savePdfFile(pdfium, path, before.length, {
+      0: (add: [_line('nd-a', 20, 120, 50)], remove: {}),
+    });
+    File(path).writeAsBytesSync(saved.bytes, mode: saved.whole ? FileMode.write : FileMode.append);
+    final file = _open(path);
+    addTearDown(file.close);
+    expect(file.pageInk(0)!.ink.single.id, 'nd-a');
+  });
+
+  test('a page of kilometers is not drawn whole', () {
+    final path = _pdfFile([(w: 1e6, h: 1e6, turns: 0)]);
+    final file = _open(path);
+    addTearDown(file.close);
+    expect(file.render(0, 1, 0, 0, 1000000, 1000000), isNull);
+    expect(file.render(0, 1 / 4096, 0, 0, 245, 245), hasLength(245 * 245 * 4));
+  });
+
+  test('a stroke that is no number is not the app’s', () {
+    const box = PdfPageBox(0, 0, 200, 200);
+    String stream(String points, [String w = '3']) =>
+        '%NoteDuo-Ink 1 {"t":"pen","w":$w}\n%NoteDuo-Points $points\nNaN 0 0 rg\nf\n';
+    for (final bad in ['NaN 1 0.5', '1 Infinity 0.5', '1 1 NaN', '1e300 1 0.5']) {
+      expect(strokeFromAppearance(stream(bad), box), isNull, reason: bad);
+    }
+    expect(strokeFromAppearance(stream('1 1 0.5', '1e999'), box)?.width, 3);
+    expect(fillOfAppearance(stream('1 1 0.5')), isNull);
   });
 
   test('a tile is that part of the page drawn whole', () {

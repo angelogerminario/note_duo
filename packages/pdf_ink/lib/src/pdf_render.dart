@@ -32,16 +32,22 @@ Float64List pageSizes(PDFium pdfium, FPDF_DOCUMENT doc) {
     final size = arena<FS_SIZEF>();
     for (var i = 0; i < count; i++) {
       if (pdfium.FPDF_GetPageSizeByIndexF(doc, i, size) == 0) continue;
-      out[2 * i] = size.ref.width;
-      out[2 * i + 1] = size.ref.height;
+      out[2 * i] = _side(size.ref.width);
+      out[2 * i + 1] = _side(size.ref.height);
     }
   });
   return out;
 }
 
+double _side(double points) => points.isFinite ? points.clamp(0, 1e7) : 0;
+
+/// Whether a drawing of [width] × [height] pixels is one the app makes: 256 MB at most, whatever a file says.
+bool drawable(int width, int height) => width > 0 && height > 0 && width <= (64 << 20) ~/ height;
+
 /// Page [index] of [doc] drawn [width] × [height] pixels on white, its annotations (filled
 /// forms) included: `BGRA` bytes, row after row. Null when the page can't be loaded.
 Uint8List? renderPage(PDFium pdfium, FPDF_DOCUMENT doc, int index, int width, int height) {
+  if (!drawable(width, height)) return null;
   final page = pdfium.FPDF_LoadPage(doc, index);
   if (page == nullptr) return null;
   final stride = width * 4;

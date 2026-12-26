@@ -22,6 +22,7 @@ export 'git/vault_repository.dart';
 export 'git/vault_sync.dart';
 export 'index_watch.dart';
 export 'kept_save.dart';
+export 'known_encryption.dart';
 export 'local_encryption.dart';
 export 'local_vault_host.dart';
 export 'note_actions.dart';

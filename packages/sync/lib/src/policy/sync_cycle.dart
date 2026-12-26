@@ -45,6 +45,9 @@ extension _Cycle on SyncController {
     if (_stopped || _problem is SyncEncryptionLocked) return;
     try {
       _pending = await repository.notUploaded();
+    } on GitEncryptionLost catch (e) {
+      _pending = const [];
+      _problem = SyncEncryptionLost(e.path);
     } on Object {
       _pending = const [];
     }
@@ -82,6 +85,9 @@ extension _Cycle on SyncController {
       await workspace.saveAll();
       try {
         await _commitLocal();
+      } on GitEncryptionLost catch (e) {
+        _problem = SyncEncryptionLost(e.path);
+        return await _refreshLocalState();
       } on Object catch (e, st) {
         _problem = SyncCommitFailed(e);
         onTrouble?.call(e, st, 'saving changes to the history');
@@ -110,9 +116,10 @@ extension _Cycle on SyncController {
         _handle(e);
         if (_isWorthTelling(e)) onTrouble?.call(e, st, 'syncing');
       }
-      // Another device may have turned encryption on or off.
+      // Another device may have turned encryption on or off (off waits for the user).
+      await _refreshPending(notify: false);
       final encrypted = GitCryptFilter.mentionsGitCrypt(await _worktreeAttributes());
-      if (encrypted != _encrypted) {
+      if (encrypted != _encrypted && _problem is! SyncEncryptionLost) {
         _encrypted = encrypted;
         await workspace.protectFiles(encrypted);
       }
@@ -381,6 +388,8 @@ extension _Cycle on SyncController {
         _problem = null;
       case GitPushRejected(:final reason):
         _problem = SyncPushRefused(reason);
+      case GitEncryptionLost(:final path):
+        _problem = SyncEncryptionLost(path);
       case GitFilterUnavailable():
         _problem = const SyncEncryptionLocked();
       case GitFilterFailed(:final path):

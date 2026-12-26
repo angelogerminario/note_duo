@@ -206,6 +206,20 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('notes that would lose their encryption: Keep Encrypted or Upload Readable', (tester) async {
+    final sync = FakeSync(state(encrypted: true, problem: const SyncEncryptionLost('Diary.md')));
+    await pumpGit(tester, sync);
+    await tester.tap(key('git-attention'));
+    await tester.pumpAndSettle();
+    await tester.tap(key('sync-keep-encryption'));
+    await tester.pumpAndSettle();
+    expect(sync.calls, ['keep encryption']);
+    await tester.tap(key('sync-allow-plain'));
+    await tester.pumpAndSettle();
+    expect(sync.calls, ['keep encryption', 'allow unencrypted']);
+    await closeApp(tester);
+  });
+
   testWidgets('a refused token: state, reason and way out in one card, said once', (tester) async {
     final accounts = GitAccountStore.memory();
     final account = await accounts.save(host: 'github.com', username: 'octo', token: 'old', login: 'octo');

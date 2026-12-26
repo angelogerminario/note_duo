@@ -27,6 +27,9 @@ abstract interface class FileSystem {
   /// reader cuts off when it is unfinished (docs/formats/PDF.md).
   Future<void> append(String path, Uint8List bytes, {required int length});
 
+  /// Whether [path] is a link to something outside the vault's folder.
+  Future<bool> leadsOut(String path);
+
   /// Creates a folder and missing parents; nothing if it exists.
   Future<void> createFolder(String path);
 

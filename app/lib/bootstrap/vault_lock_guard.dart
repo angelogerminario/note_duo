@@ -8,6 +8,7 @@ import '../design/design.dart';
 import '../platform/device_auth.dart';
 import '../platform/system_words.dart';
 import '../services/services.dart';
+import '../shell/mac_menu_bar.dart';
 
 /// The open vault's lock in the app: follows the app's states (inactive covers, the background
 /// locks after the chosen delay) and asks for Face ID when the vault is locked with the app in
@@ -82,7 +83,10 @@ class VaultLockLayer extends ConsumerWidget {
       children: [
         ExcludeFocus(
           excluding: covered,
-          child: TickerMode(enabled: !covered, child: child),
+          child: TickerMode(
+            enabled: !covered,
+            child: MenusCovered(covered: lock != null && (lock.isLocked || lock.isPending), child: child),
+          ),
         ),
         if (covered) _Cover(vaultName: name!, lock: lock),
       ],

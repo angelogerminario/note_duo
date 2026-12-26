@@ -12,6 +12,7 @@ import '../features/terminal/terminal.dart';
 import '../pdf/pdf_panel.dart';
 import '../pdf/pdf_reader.dart';
 import '../platform/terminal.dart' show shellHostProvider;
+import '../services/services.dart' show openVaultIdProvider;
 import '../workspace/workspace.dart';
 import 'page_kind.dart';
 import 'shell_state.dart';
@@ -28,7 +29,11 @@ final inspectorTabProvider = NotifierProvider<InspectorTabChoice, InspectorTab>(
 
 class InspectorTabChoice extends Notifier<InspectorTab> {
   @override
-  InspectorTab build() => InspectorTab.outline;
+  InspectorTab build() {
+    // Another vault starts on its outline: its shell isn't started unasked.
+    ref.watch(openVaultIdProvider);
+    return InspectorTab.outline;
+  }
 
   void choose(InspectorTab tab) => state = tab;
 }

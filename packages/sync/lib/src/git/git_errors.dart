@@ -163,6 +163,15 @@ final class GitFilterUnavailable extends GitException {
   String toString() => 'GitFilterUnavailable($name)';
 }
 
+/// [path] would be stored readable, though the encryption rules this device agreed to encrypt it: the rules in
+/// the vault changed. Nothing is stored until the user decides.
+final class GitEncryptionLost extends GitException {
+  const GitEncryptionLost(this.path);
+  final String path;
+  @override
+  String toString() => 'GitEncryptionLost($path)';
+}
+
 /// The filter refused a file (a wrong key, or a file changed by someone without the key).
 final class GitFilterFailed extends GitException {
   const GitFilterFailed(this.path, this.message);

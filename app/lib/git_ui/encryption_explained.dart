@@ -44,7 +44,12 @@ class EncryptionExplained extends StatelessWidget {
             ],
           ),
         ),
-        Text('Only your devices can read your notes. File names, sizes and dates stay visible.', style: body),
+        Text(
+          git
+              ? 'Only your devices can read your notes. File names, sizes and dates stay visible.'
+              : 'Other apps and copies of the folder can’t read your notes. File names, sizes and dates stay visible.',
+          style: body,
+        ),
         for (final (icon, text) in [
           if (git)
             (
@@ -57,6 +62,11 @@ class EncryptionExplained extends StatelessWidget {
               FLucideIcons.laptop,
               'The files on this ${words.deviceName} aren’t encrypted. Anyone who can use your account '
                   'here can read them.',
+            ),
+          if (!git)
+            (
+              FLucideIcons.search,
+              'Search keeps the text of your notes in Note Duo’s own folder on this ${words.deviceName}, not encrypted.',
             ),
           if (!words.isDesktop)
             (

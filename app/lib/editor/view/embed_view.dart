@@ -11,6 +11,7 @@ import 'embed_bodies.dart';
 import 'embed_card.dart';
 import 'link_host.dart';
 import 'note_embed_card.dart';
+import 'web_picture.dart';
 
 /// The embeds an editor has loaded, so a block drawn again (the caret leaving it) shows them at
 /// once instead of loading and growing. Kept while the editor lives: an embedded file changed
@@ -133,21 +134,24 @@ class _EmbedViewState extends State<EmbedView> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(e.radius),
       child: bytes != null
-          ? Image.memory(
-              bytes,
+          ? Image(
+              image: CappedImage.memory(bytes, width: pictureWidth(context, width)),
               width: width,
               height: height,
               fit: BoxFit.contain,
-              cacheWidth: pictureWidth(context, width),
               gaplessPlayback: true,
               errorBuilder: broken,
             )
-          : Image.network(
-              image.url!,
-              width: width,
-              height: height,
-              fit: BoxFit.contain,
-              errorBuilder: broken,
+          : WebPicture(
+              url: image.url!,
+              onOpen: () => widget.host.open(widget.target),
+              picture: (_) => Image(
+                image: CappedImage(NetworkImage(image.url!)),
+                width: width,
+                height: height,
+                fit: BoxFit.contain,
+                errorBuilder: broken,
+              ),
             ),
     );
   }

@@ -250,6 +250,23 @@ void main() {
     }
   });
 
+  test('an id that is no plain name is no subscription, and reaches no file outside the folder', () async {
+    final dir = Directory.systemTemp.createTempSync('feeds');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final outside = File('${dir.path}/profile')..writeAsStringSync('mine');
+    File('${dir.path}/other.ics').writeAsStringSync('mine');
+    final store = FileFeedStore('${dir.path}/feeds');
+    for (final id in ['../other', '../profile\u0000', 'a/b', r'..\other', '..', 'a\n', '']) {
+      expect(Subscription.fromJson({'id': id, 'url': 'https://uni.example/a.ics'}), isNull, reason: id);
+      await expectLater(store.write(id, _timetable, now), throwsArgumentError, reason: id);
+      await expectLater(store.read(id), throwsArgumentError, reason: id);
+      await expectLater(store.delete(id), throwsArgumentError, reason: id);
+    }
+    expect(outside.readAsStringSync(), 'mine');
+    expect(File('${dir.path}/other.ics').readAsStringSync(), 'mine');
+    expect(Subscription.fromJson({'id': 'q8f3k2', 'url': 'https://uni.example/a.ics'}), isNotNull);
+  });
+
   test("the device's copies: a feed's text and when it was fetched, in its own file", () async {
     final dir = Directory.systemTemp.createTempSync('feeds');
     addTearDown(() => dir.deleteSync(recursive: true));

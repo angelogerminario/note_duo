@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'kernel32.dart';
+import 'output_window.dart';
 import 'pty.dart';
 import 'shell.dart';
 
@@ -16,7 +17,7 @@ import 'shell.dart';
 /// the program to end, one writes what is typed and owns the console (its size, its closing),
 /// so the console is never resized after it is closed.
 final class WindowsPty implements Pty {
-  WindowsPty._(this.pid, this._process, this._writer, this._output);
+  WindowsPty._(this.pid, this._process, this._writer, this._taken, this._output);
 
   /// [Pty.start] here.
   static Future<WindowsPty> start(
@@ -31,7 +32,12 @@ final class WindowsPty implements Pty {
     final fromWriter = ReceivePort();
     await Isolate.spawn(_writeLoop, (input: s.input, console: s.console, port: fromWriter.sendPort));
     final output = StreamController<Uint8List>();
-    final pty = WindowsPty._(s.pid, s.process, await fromWriter.first as SendPort, output);
+    final writer = await fromWriter.first as SendPort;
+    final fromReader = ReceivePort();
+    await Isolate.spawn(_readLoop, (handle: s.output, port: fromReader.sendPort));
+    final reader = StreamIterator<Object?>(fromReader);
+    await reader.moveNext();
+    final pty = WindowsPty._(s.pid, s.process, writer, reader.current! as SendPort, output);
 
     var read = false, ended = false;
     int? code;
@@ -41,13 +47,18 @@ final class WindowsPty implements Pty {
       pty._exit.complete(code);
     }
 
-    final fromReader = ReceivePort();
-    fromReader.listen((message) {
-      if (message is TransferableTypedData) return output.add(message.materialize().asUint8List());
+    Future<void> readAll() async {
+      while (await reader.moveNext()) {
+        final message = reader.current;
+        if (message is! TransferableTypedData) break;
+        output.add(message.materialize().asUint8List());
+      }
       fromReader.close();
       read = true;
       finish();
-    });
+    }
+
+    unawaited(readAll());
     final fromWaiter = ReceivePort();
     fromWaiter.listen((message) {
       fromWaiter.close();
@@ -56,7 +67,6 @@ final class WindowsPty implements Pty {
       pty._ended();
       finish();
     });
-    await Isolate.spawn(_readLoop, (handle: s.output, port: fromReader.sendPort));
     await Isolate.spawn(_waitLoop, (process: s.process, port: fromWaiter.sendPort));
     return pty;
   }
@@ -66,6 +76,9 @@ final class WindowsPty implements Pty {
 
   final int _process;
   final SendPort _writer;
+
+  /// Told what of [output] was read ([outputAhead]).
+  final SendPort _taken;
   final StreamController<Uint8List> _output;
   final _exit = Completer<int?>();
   var _closed = false, _gone = false;
@@ -79,7 +92,10 @@ final class WindowsPty implements Pty {
   }
 
   @override
-  Stream<Uint8List> get output => _output.stream;
+  late final Stream<Uint8List> output = _output.stream.map((bytes) {
+    _taken.send(bytes.length);
+    return bytes;
+  });
 
   @override
   Future<int?> get exitCode => _exit.future;
@@ -106,6 +122,7 @@ final class WindowsPty implements Pty {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _taken.send(null);
     kill();
     await _exit.future.timeout(const Duration(seconds: 2), onTimeout: () => null);
   }
@@ -207,15 +224,19 @@ final class WindowsPty implements Pty {
 });
 
 /// The reading isolate: what the console prints, until it is closed; then null.
-void _readLoop(({int handle, SendPort port}) job) {
+Future<void> _readLoop(({int handle, SendPort port}) job) async {
+  final window = OutputWindow();
+  job.port.send(window.port);
   final buffer = malloc<Uint8>(65536);
   final count = malloc<Uint32>();
   while (readFile(job.handle, buffer, 65536, count, nullptr) != 0 && count.value > 0) {
     job.port.send(TransferableTypedData.fromList([Uint8List.fromList(buffer.asTypedList(count.value))]));
+    await window.sent(count.value);
   }
   malloc
     ..free(buffer)
     ..free(count);
+  window.close();
   closeHandle(job.handle);
   job.port.send(null);
 }

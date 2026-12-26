@@ -176,6 +176,10 @@ extension VaultOps on Vault {
         ]..sort();
       });
 
+  /// How many bytes `.noteduo/<folder>/<name>` has; 0 when it is absent.
+  Future<int> metadataFileSize(String folder, String name) =>
+      _serial(() async => (await fs.stat(_metadataFile(folder, name).value))?.size ?? 0);
+
   /// `.noteduo/<folder>/<name>`'s bytes.
   Future<Uint8List> readMetadataFile(String folder, String name) =>
       _serial(() => _read(_metadataFile(folder, name)));

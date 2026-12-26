@@ -77,10 +77,37 @@ class _TerminalPanelState extends ConsumerState<TerminalPanel> {
     if (text != null && mounted) session.terminal.paste(text);
   }
 
+  Future<void> _drop(VaultTerminal session, ExternalDrop drop) async {
+    if (await session.drop(drop) || !mounted) return;
+    await showMessage(
+      context,
+      key: const Key('terminal-drop-refused'),
+      title: 'Couldn’t drop the file',
+      message: 'Its name has hidden control characters. Rename it first.',
+    );
+  }
+
+  /// Several lines pasted into a shell that would run each at once.
+  Future<void> _askPaste(String text, VoidCallback paste) async {
+    final lines = '\r'.allMatches(text.trimRight()).length + 1;
+    final shown = text.replaceAll('\r', '\n').trimRight();
+    final yes = await askConfirm(
+      context,
+      id: 'terminal-paste',
+      title: lines == 1 ? 'Run the pasted line?' : 'Run $lines pasted lines?',
+      message: shown.length > 500 ? '${shown.substring(0, 500)}…' : shown,
+      action: 'Paste',
+    );
+    if (!mounted) return;
+    if (yes) paste();
+    _focus.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(vaultTerminalProvider);
     if (session == null) return Text('No vault is open', style: context.text.mutedSm);
+    session.terminal.onLinesPasted = (text, paste) => unawaited(_askPaste(text, paste));
     // After the first layout, so the shell starts at the view's size.
     WidgetsBinding.instance.addPostFrameCallback((_) => session.ensureStarted());
     // The theme's mono size, its cells on whole pixels (internal 1232).
@@ -88,7 +115,7 @@ class _TerminalPanelState extends ConsumerState<TerminalPanel> {
     // Files dropped from Finder (or a picture from Photos) type their paths (internal 1228).
     return ExternalDropRegion(
       onDrop: (drop, _) {
-        unawaited(session.drop(drop));
+        unawaited(_drop(session, drop));
         _focus.requestFocus();
       },
       child: PixelAligned(

@@ -48,6 +48,7 @@ final class FakeVaultHost implements VaultHost {
 
   /// The vault keys on this "device" (the app's Keychain store in widget tests).
   final keys = MemoryVaultKeyStore();
+  final known = MemoryKnownEncryption();
   var _created = 0;
 
   /// Git: what the remote has (branch → files), what the next git call throws, the clones
@@ -72,7 +73,14 @@ final class FakeVaultHost implements VaultHost {
     final vault = Vault(fs);
     final encryption = record.kind == VaultKind.git
         ? null
-        : await openLocalEncryption(vault, fs, keys, fixed: record.kind == VaultKind.folder);
+        : await openLocalEncryption(
+            vault,
+            fs,
+            keys,
+            known: known,
+            id: record.id,
+            fixed: record.kind == VaultKind.folder,
+          );
     final config = await vault.bootstrap();
     final index = InlineIndexRunner.inMemory();
     final indexer = VaultIndexer(vault, index);
@@ -87,6 +95,10 @@ final class FakeVaultHost implements VaultHost {
       encryption: encryption,
     );
   }
+
+  @override
+  Future<void> settleEncryption(VaultRecord record, {required bool keep}) =>
+      answerEncryption(files[record.id]!, keys, known, record.id, keep: keep);
 
   @override
   Future<VaultRecord> createBuiltIn(String name, {bool mockNotes = false, Map<String, Object?>? look}) async {
@@ -215,7 +227,7 @@ Future<void> pumpNoteDuo(
   WindowChrome? chrome,
   FileReveal? reveal,
   PdfEngine? pdf,
-  WebPages? pages,
+  FakeWebPages? pages,
   WebFetch? web,
   Notifications notifications = const NoNotifications(),
   List<Override> overrides = const [],
@@ -244,7 +256,7 @@ Future<void> pumpNoteDuo(
         ),
         gitHubReposProvider.overrideWithValue(repos ?? const FakeRepoLister([])),
         keyFilesProvider.overrideWithValue(keyFiles ?? FakeKeyFiles()),
-        webPagesProvider.overrideWithValue(pages ?? FakeWebPages()),
+        webPagesProvider.overrideWithValue((pages ?? FakeWebPages()).open),
         themeFilesProvider.overrideWithValue(themeFiles ?? FakeThemeFiles()),
         // No network: a download fails unless the test serves it ([web]); fonts aren't loaded.
         webFetchProvider.overrideWithValue(web ?? (uri) async => throw WebFetchFailure('No network: $uri')),
@@ -348,19 +360,14 @@ final class FakeRepoLister extends GitHubRepoLister {
   }
 }
 
-/// Web pages without a browser: the ones opened, and whether one is still open.
-final class FakeWebPages implements WebPages {
+/// Web pages without a browser: the ones opened.
+final class FakeWebPages {
   final opened = <Uri>[];
-  bool isOpen = false;
 
-  @override
   Future<bool> open(Uri page) async {
     opened.add(page);
-    return isOpen = true;
+    return true;
   }
-
-  @override
-  Future<void> close() async => isOpen = false;
 }
 
 /// Key files without the system's pickers: [opening] is what Open returns; what was saved.

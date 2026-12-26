@@ -89,6 +89,35 @@ void main() {
     await plain.close();
   });
 
+  test('a connection that fails leaves an encrypted vault encrypted', () async {
+    final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
+    final folder = box.folder('local');
+    write(folder, 'A.md', 'a\n');
+    write(folder, 'Note.md', 'note\n');
+    final vault = Vault(IoFileSystem(folder));
+    await encrypt(vault, record);
+    await vault.close();
+    Future<void> connect(String url) => GitVaultSetup.connect(
+        engine, folder, GitVaultRequest(url: url, authorName: 'Mac', authorEmail: 'mac@example.com', deviceName: 'Mac'),
+        keys: MemoryVaultKeyStore([record]));
+    Future<void> stillEncrypted() async {
+      for (final path in ['A.md', 'Note.md']) {
+        expect(GitCrypt.isEncrypted(raw(folder, path)!), isTrue, reason: path);
+      }
+      final marker = await Vault.encryptionMarker(IoFileSystem(folder));
+      expect((marker?.keyFingerprint, marker?.isTurningOff), (record.fingerprint, false));
+    }
+
+    // The address isn't a repository.
+    await expectLater(connect('${box.url}-missing'), throwsA(isA<Exception>()));
+    await stillEncrypted();
+
+    // It fails after the files were decrypted: the attributes can't be written.
+    Directory(p.join(folder, '.gitattributes')).createSync();
+    await expectLater(connect(box.url), throwsA(isA<Exception>()));
+    await stillEncrypted();
+  });
+
   group('a new repository encrypted from its first commit (encryptWith)', () {
     final record = VaultKeyRecord.fromPhrase(RecoveryPhrase.generate());
     GitVaultRequest request({String? encryptWith}) => GitVaultRequest(

@@ -1,6 +1,8 @@
 // The vault lock in the app: the cover at launch and after the background, Face ID asked
 // once by itself then by the button, Settings.
-import 'package:flutter/widgets.dart' show AppLifecycleState, Key;
+import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/widgets.dart' show AppLifecycleState, Key, PlatformMenuBar, Size;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/services/services.dart';
 
@@ -91,6 +93,53 @@ void main() {
     expect(prefs.saved?['vault.lock'], {
       'a': {'isEnabled': true, 'requireAfter': 300},
     });
+    await closeApp(tester);
+  });
+
+  testWidgets('the menu bar has nothing of the vault under the cover', (tester) async {
+    final auth = FakeDeviceAuth();
+    await pumpNoteDuo(
+      tester,
+      FakeVaultHost(),
+      MemoryVaultRegistryStore(const VaultList([vaultA], 'a')),
+      preferences: MemoryPreferencesStore({...locked}),
+      auth: auth,
+      size: const Size(1100, 900),
+    );
+    List<String> menus() => [
+      for (final menu in tester.widget<PlatformMenuBar>(find.byType(PlatformMenuBar)).menus) menu.label,
+    ];
+    expect(menus(), containsAll(['File', 'View', 'Go']));
+    auth.succeeds = false;
+    await lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(key('vault-lock-cover'), findsOneWidget);
+    expect(menus(), ['Note Duo', 'Edit', 'Window']);
+    auth.succeeds = true;
+    await tapKey(tester, 'app-lock-unlock');
+    expect(menus(), containsAll(['File', 'View', 'Go']));
+    await closeApp(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a locked vault is removed only after Face ID', (tester) async {
+    final auth = FakeDeviceAuth(succeeds: false);
+    final store = MemoryVaultRegistryStore(const VaultList([vaultA, vaultB], 'b'));
+    await pumpNoteDuo(
+      tester,
+      FakeVaultHost(),
+      store,
+      preferences: MemoryPreferencesStore({...locked}),
+      auth: auth,
+    );
+    final vaults = ProviderScope.containerOf(
+      tester.element(key('vault-status')),
+    ).read(openVaultProvider.notifier);
+    expect(await vaults.forget(vaultA), isFalse);
+    expect(auth.reasons, ['Remove a locked vault']);
+    expect(store.list.vaults, hasLength(2));
+    auth.succeeds = true;
+    expect(await vaults.forget(vaultA), isTrue);
+    expect(store.list.vaults, [vaultB]);
     await closeApp(tester);
   });
 

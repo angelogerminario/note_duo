@@ -11,6 +11,14 @@ void main() {
     for (final r in highlighter.runs(code, language)!) (code.substring(r.from, r.to), r.scope),
   ];
 
+  test('code too long to color while the page is drawn has no colors', () {
+    final clock = Stopwatch()..start();
+    expect(highlighter.runs('let a = "${'x(' * 200000}";', 'javascript'), isEmpty);
+    expect(highlighter.runs('let a = 1;\n' * 20000, 'javascript'), isEmpty);
+    expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(highlighter.runs('let a = 1;\n' * 2000, 'javascript'), isNotEmpty);
+  });
+
   test('a keyword, a string and a comment have their scopes, over their own text', () {
     const code = "final name = 'Ana'; // her name\nreturn 42;";
     final runs = read(code, 'dart');

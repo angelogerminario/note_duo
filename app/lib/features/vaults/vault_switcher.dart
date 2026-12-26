@@ -129,7 +129,9 @@ class _VaultRow extends ConsumerWidget with FTileMixin {
     final leave = await askRemoveVault(context, record);
     if (leave == null) return;
     try {
-      await vaults.forget(record, deleteFiles: leave == VaultLeave.deleteFiles);
+      if (!await vaults.forget(record, deleteFiles: leave == VaultLeave.deleteFiles)) {
+        notices.say('Couldn’t confirm it’s you. The vault wasn’t removed.', icon: AppIcons.warning);
+      }
     } on Object catch (e) {
       notices.say(e is VaultUnavailable ? e.message : describeFileError(e), icon: AppIcons.warning);
     }
@@ -147,7 +149,11 @@ class _VaultRow extends ConsumerWidget with FTileMixin {
       ),
       title: Text(record.name),
       subtitle: Text(
-        [place, if (contents != null) contentsWords(contents.notes, contents.files), ?mood?.words].join(' · '),
+        [
+          place,
+          if (contents != null) contentsWords(contents.notes, contents.files),
+          ?mood?.words,
+        ].join(' · '),
         maxLines: 2,
       ),
       suffix: switch (state) {
@@ -158,14 +164,17 @@ class _VaultRow extends ConsumerWidget with FTileMixin {
         ),
         _RowState.opening => const FCircularProgress(size: .sm),
         _RowState.closed => Builder(
-          builder: (anchor) => toolbarTip('More for ${record.name}', FButton.icon(
-            key: Key('vault-menu-${record.id}'),
-            variant: .ghost,
-            size: .sm,
-            semanticsLabel: 'More for ${record.name}',
-            onPress: () => _menu(anchor, ref),
-            child: const Icon(AppIcons.more),
-          )),
+          builder: (anchor) => toolbarTip(
+            'More for ${record.name}',
+            FButton.icon(
+              key: Key('vault-menu-${record.id}'),
+              variant: .ghost,
+              size: .sm,
+              semanticsLabel: 'More for ${record.name}',
+              onPress: () => _menu(anchor, ref),
+              child: const Icon(AppIcons.more),
+            ),
+          ),
         ),
       },
       onPress: onPress,

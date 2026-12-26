@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:duo_ui/duo_ui.dart' show themeFonts;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:theme_files/theme_files.dart';
@@ -36,6 +37,18 @@ final vaultFontsProvider = AsyncNotifierProvider<VaultFonts, Set<String>>(
 class VaultFonts extends AsyncNotifier<Set<String>> {
   static const folder = 'fonts';
 
+  /// The biggest font file, and all of them together (a Chinese font has some 10 MB a weight).
+  static const _largest = 32 << 20, _most = 128 << 20;
+
+  /// Whether [family] is one of the app's or the device's: a vault's font under that name would be drawn
+  /// in its place, in menus and questions too.
+  static bool _isAppsOwn(String family) {
+    final name = family.toLowerCase();
+    return name.startsWith('.') ||
+        name.startsWith('cupertino') ||
+        themeFonts.any((f) => f.name.toLowerCase() == name || f.family.toLowerCase() == name);
+  }
+
   @override
   Future<Set<String>> build() async {
     final session = ref.watch(openVaultProvider.select((s) => s.value));
@@ -52,13 +65,22 @@ class VaultFonts extends AsyncNotifier<Set<String>> {
     }
     final byFamily = <String, List<String>>{};
     for (final name in names) {
-      if (fontFileFamily(name) case final family?) (byFamily[family] ??= []).add(name);
+      if (fontFileFamily(name) case final family? when !_isAppsOwn(family)) {
+        (byFamily[family] ??= []).add(name);
+      }
     }
     final register = ref.read(fontRegisterProvider);
     final loaded = <String>{};
+    var total = 0;
     for (final MapEntry(key: family, value: files) in byFamily.entries) {
       try {
-        await register(family, [for (final f in files) await session.vault.readMetadataFile(folder, f)]);
+        final fonts = <Uint8List>[];
+        for (final f in files) {
+          final size = await session.vault.metadataFileSize(folder, f);
+          if (size > _largest || (total += size) > _most) throw const FormatException('Too big for a font');
+          fonts.add(await session.vault.readMetadataFile(folder, f));
+        }
+        await register(family, fonts);
         loaded.add(family);
       } on Object {
         // A file that isn't a font, or unreadable: that family draws in the theme's fallback.

@@ -117,7 +117,7 @@ final class WorkTree {
     final stats = <String, FileStatKey>{};
 
     ObjectId hash(String path, Uint8List data) {
-      final blob = Blob(rules.toGit(path, data));
+      final blob = Blob(rules.toGit(path, data, keep: true));
       return store ? git.objects.write(blob) : blob.id;
     }
 
@@ -221,6 +221,7 @@ final class WorkTree {
         }
       }
     });
+    rules.followEncryption([for (final entry in out.values) if (entry.isFile) entry.path]);
     tooBig = big;
     return ScanResult(out, placeholders, stats);
   }

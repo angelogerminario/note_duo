@@ -115,11 +115,13 @@ void main() {
     final accounts = GitAccountStore.memory();
     final checked = <String>[];
     final host = FakeVaultHost();
+    final pages = FakeWebPages();
     await pumpNoteDuo(
       tester,
       host,
       MemoryVaultRegistryStore(const VaultList([vaultA], 'a')),
       accounts: accounts,
+      pages: pages,
       tokenCheck: (host, token) async {
         checked.add('$host $token');
         if (token == 'bad') throw const GitAuthFailed();
@@ -130,6 +132,8 @@ void main() {
     await typeAddress(tester, 'https://github.com/octo/private');
     await tapKey(tester, 'git-add-token');
     expect(fieldText(tester, 'git-token-host'), 'github.com');
+    await tapKey(tester, 'git-token-page');
+    expect(pages.opened.single.host, 'github.com', reason: 'in the browser');
 
     await tester.enterText(key('git-token'), 'bad');
     await tester.pump();
@@ -219,14 +223,15 @@ void main() {
       await tester.pump(const Duration(seconds: 1)); // the step's transition (the spinner never settles)
       await tester.ensureVisible(key('github-open'));
       await tester.pump(const Duration(milliseconds: 500));
+      copied = 'something else';
       await tester.tap(key('github-open'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(pages.opened, [Uri.parse('https://github.com/login/device')]);
-      expect(pages.isOpen, isTrue);
+      expect(copied, 'WDJB-MJHT', reason: 'there to paste');
+      expect(key('github-open'), findsOneWidget, reason: 'the app waits with the code in sight');
 
       signIn.approved.complete(const OAuthTokens(access: 'ghu_1'));
       await tester.pumpAndSettle();
-      expect(pages.isOpen, isFalse, reason: 'approved: GitHub’s page closed (internal 1171)');
       final account = accounts.accounts.single;
       expect((account.oauth, account.login), (true, 'octo'));
       expect(find.text('Which repository?'), findsOneWidget);

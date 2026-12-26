@@ -96,6 +96,10 @@ void main() {
     await _tap(tester, 'page-width-${PageWidth.large.index}');
     expect(find.descendant(of: _key('page-width'), matching: find.text('Large')), findsOneWidget);
     expect(preferences.saved?['note.pageWidth'], 'large');
+    expect(find.descendant(of: _key('web-content'), matching: find.text('Always')), findsOneWidget);
+    await _tap(tester, 'web-content');
+    await _tap(tester, 'web-content-${WebContent.never.index}');
+    expect(preferences.saved?['web.content'], 'never');
     expect(preferences.saved?['editor.toolbar'], 'never');
     expect(find.byType(NoteStrip, skipOffstage: false), findsNothing);
     await press(tester, LogicalKeyboardKey.escape);

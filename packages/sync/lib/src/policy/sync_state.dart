@@ -145,6 +145,17 @@ final class SyncEncryptionLocked extends SyncProblem {
   String toString() => 'SyncEncryptionLocked';
 }
 
+/// The vault's encryption rules changed and [path] would be stored readable. The user picks
+/// `keepEncryption()` or `allowUnencrypted()`.
+final class SyncEncryptionLost extends SyncProblem {
+  const SyncEncryptionLost(this.path);
+  final String path;
+  @override
+  bool get isBlockedOnUser => true;
+  @override
+  String toString() => 'SyncEncryptionLost($path)';
+}
+
 /// The server refused the upload (a protected branch, a hook).
 final class SyncPushRefused extends SyncProblem {
   const SyncPushRefused(this.reason);

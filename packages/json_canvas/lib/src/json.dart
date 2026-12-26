@@ -9,8 +9,31 @@ import 'dart:convert';
 typedef JsonObject = Map<String, Object?>;
 
 /// Parses JSON text; a byte order mark at the start is skipped.
-/// Throws a [FormatException] for anything that isn't JSON.
-Object? parseJson(String text) => jsonDecode(text.startsWith('﻿') ? text.substring(1) : text);
+/// Throws a [FormatException] for anything that isn't JSON, or that nests deeper than [_deepest]
+/// (what reads it goes in level by level and would run out of stack).
+Object? parseJson(String text) {
+  _checkDepth(text);
+  return jsonDecode(text.startsWith('﻿') ? text.substring(1) : text);
+}
+
+const _deepest = 500;
+
+void _checkDepth(String text) {
+  var depth = 0, quoted = false;
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (quoted) {
+      if (c == 0x5C) i++;
+      if (c == 0x22) quoted = false;
+    } else if (c == 0x22) {
+      quoted = true;
+    } else if (c == 0x5B || c == 0x7B) {
+      if (++depth > _deepest) throw const FormatException('Nested too deep');
+    } else if (c == 0x5D || c == 0x7D) {
+      depth--;
+    }
+  }
+}
 
 /// Whether [text] is empty or only JSON whitespace (Obsidian makes new canvases as empty files).
 bool isBlankJson(String text) {
@@ -148,9 +171,14 @@ String? jsonString(JsonObject object, String key) {
   return value is String ? value : null;
 }
 
+/// Null for `1e999` too: it reads as infinity, which can't be drawn. A number past any canvas is cut to
+/// [_farthest].
 double? jsonNumber(JsonObject object, String key) {
   final value = object[key];
-  return value is num ? value.toDouble() : null;
+  return value is num && value.isFinite ? value.toDouble().clamp(-_farthest, _farthest) : null;
 }
+
+/// Milliseconds since 1970 fit.
+const _farthest = 1e15;
 
 JsonObject? jsonObject(Object? value) => value is Map<String, Object?> ? value : null;

@@ -6,16 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sync/sync.dart' show GitException;
 
 import '../design/design.dart';
-import '../platform/in_app_browser.dart';
 import '../platform/web_pages.dart';
 import '../services/services.dart';
 import 'git_words.dart';
-import 'github_code_page.dart';
 
 /// Sign in with GitHub (internal 132), GitHub's device flow: a code, shown and copied; "Open
-/// GitHub" opens the page to paste it in, inside the app where it can (internal 1171); the
-/// panel waits for the approval, closes that page, then saves the account and hands it to
-/// [onSignedIn]. Leaving the panel stops the wait. (No PKCE sign-in instead: GitHub's web flow
+/// GitHub" opens the page to paste it in, in the browser (internal 1917); the panel waits for
+/// the approval, then saves the account and hands it to [onSignedIn]. Leaving the panel stops the wait. (No PKCE sign-in instead: GitHub's web flow
 /// wants the app's secret even with PKCE, and an app can't keep one; internal 1171.)
 class GitHubSignInPanel extends ConsumerStatefulWidget {
   const GitHubSignInPanel({super.key, required this.onSignedIn});
@@ -39,9 +36,6 @@ class _GitHubSignInPanelState extends ConsumerState<GitHubSignInPanel> {
     unawaited(_signIn());
   }
 
-  /// GitHub has answered this attempt: the app's own GitHub page closes then.
-  var _answered = Completer<void>();
-
   @override
   void dispose() {
     _attempt++;
@@ -58,20 +52,14 @@ class _GitHubSignInPanelState extends ConsumerState<GitHubSignInPanel> {
 
   Future<void> _signIn() async {
     final attempt = ++_attempt;
-    final answered = _answered = Completer<void>();
     bool stale() => !mounted || attempt != _attempt;
     try {
       final flow = ref.read(gitHubSignInProvider);
-      final page = ref.read(webPagesProvider);
       final code = await flow.start();
       if (stale()) return;
       setState(() => _code = code);
-      unawaited(Clipboard.setData(ClipboardData(text: code.userCode)).catchError((Object _) {}));
-      // GitHub's page, closed once GitHub has answered (approved, refused, expired).
-      final tokens = await flow.poll(code, cancelled: stale).whenComplete(() {
-        answered.complete();
-        return page.close().catchError((Object _) {});
-      });
+      _copy(code);
+      final tokens = await flow.poll(code, cancelled: stale);
       if (tokens == null || stale()) return;
       TokenInfo? info;
       try {
@@ -124,16 +112,13 @@ class _GitHubSignInPanelState extends ConsumerState<GitHubSignInPanel> {
     );
   }
 
-  /// GitHub's page with the code over it, inside the app where it has a web view (internal 1309);
-  /// else the system's (Safari's or Chrome's sheet over the app).
+  void _copy(DeviceCode code) =>
+      unawaited(Clipboard.setData(ClipboardData(text: code.userCode)).catchError((Object _) {}));
+
+  /// GitHub's page in the browser, the code copied again: something else may have been since.
   void _openGitHub(DeviceCode code) {
-    if (!ref.read(inAppBrowserProvider).supported) {
-      unawaited(ref.read(webPagesProvider).open(code.verificationUri));
-      return;
-    }
-    unawaited(
-      openGitHubPage(context, page: code.verificationUri, code: code.userCode, done: _answered.future),
-    );
+    _copy(code);
+    unawaited(ref.read(webPagesProvider)(code.verificationUri));
   }
 
   Widget _waiting(String text) => Row(

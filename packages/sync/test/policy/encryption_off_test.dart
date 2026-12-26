@@ -66,6 +66,8 @@ void main() {
     expect(ipad.read('Folder 3/Note 39.md'), 'note 39\n');
 
     await phone.sync.syncNow();
+    expect(phone.problem, isA<SyncEncryptionLost>());
+    await phone.sync.allowUnencrypted();
     expect(phone.problem, isNull);
     expect(phone.read('Folder 1/Note 1.md'), 'note 1\n');
     expect(encryptedOnTheRemote(), isEmpty, reason: 'the other device leaves them readable');

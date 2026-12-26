@@ -9,8 +9,13 @@ import 'package:git_crypt/git_crypt.dart' show VaultKeyRecord, VaultKeyStore;
 import 'package:sync/sync.dart' show GitCryptFileCipher;
 import 'package:vault/vault.dart';
 
+import 'known_encryption.dart';
+
+/// The vault can't open before the user answers.
+sealed class VaultWaits implements Exception {}
+
 /// The vault is encrypted and its key isn't on this device: it opens once the key is entered.
-final class VaultLocked implements Exception {
+final class VaultLocked implements VaultWaits {
   const VaultLocked(this.marker);
 
   final VaultEncryptionMarker marker;
@@ -19,21 +24,76 @@ final class VaultLocked implements Exception {
   String toString() => 'VaultLocked(${marker.keyFingerprint})';
 }
 
+/// The vault's folder says something else about its encryption than this device remembers: no mark any
+/// more, being turned off, or another key. The app writes nothing before the user says which holds.
+final class VaultEncryptionChanged implements VaultWaits {
+  const VaultEncryptionChanged({required this.known, required this.marker});
+
+  /// The key's fingerprint this device remembers.
+  final String known;
+
+  /// What the folder says now; null: not encrypted.
+  final VaultEncryptionMarker? marker;
+
+  bool get otherKey => marker != null && !marker!.isTurningOff;
+
+  @override
+  String toString() => 'VaultEncryptionChanged';
+}
+
+/// Answers [VaultEncryptionChanged] for vault [id] in [fs]: [keep] writes the mark this device
+/// remembers again, else the folder's is taken from now on. Taken as not encrypted, files that still are
+/// get decrypted as the vault opens, as after an interrupted turn-off.
+Future<void> answerEncryption(
+  FileSystem fs,
+  VaultKeyStore keys,
+  KnownEncryption known,
+  String id, {
+  required bool keep,
+}) async {
+  final fingerprint = await known.of(id);
+  if (fingerprint == null) return;
+  final remembered = VaultEncryptionMarker(keyFingerprint: fingerprint);
+  if (keep) return _mark(fs, remembered);
+  final marker = await Vault.encryptionMarker(fs);
+  if (marker != null && !marker.isTurningOff) return known.set(id, marker.keyFingerprint);
+  await known.set(id, null);
+  if (await keys.byFingerprint(fingerprint) != null) await _mark(fs, remembered.turningOff());
+}
+
+Future<void> _mark(FileSystem fs, VaultEncryptionMarker marker) async {
+  final vault = Vault(fs);
+  try {
+    await vault.writeEncryptionMarker(marker);
+  } finally {
+    await vault.close();
+  }
+}
+
 /// Reads [vault]'s marker before anything else is read and installs its cipher: the
-/// encryption of a local vault, or [VaultLocked] when the key isn't in [keys].
+/// encryption of a local vault, or [VaultLocked] when the key isn't in [keys]. [VaultEncryptionChanged]
+/// when [known] has something else for vault [id], unless its files can't be changed ([readOnly]).
 Future<LocalEncryption> openLocalEncryption(
   Vault vault,
   FileSystem fs,
   VaultKeyStore keys, {
+  required KnownEncryption known,
+  required String id,
   bool fixed = false,
+  bool readOnly = false,
 }) async {
   final marker = await Vault.encryptionMarker(fs);
+  final before = readOnly ? null : await known.of(id);
+  if (before != null && (marker == null || marker.isTurningOff || marker.keyFingerprint != before)) {
+    throw VaultEncryptionChanged(known: before, marker: marker);
+  }
   if (marker != null) {
     final record = await keys.byFingerprint(marker.keyFingerprint);
     if (record == null) throw VaultLocked(marker);
     await vault.setCipher(GitCryptFileCipher(record.key, encryptsWrites: !marker.isTurningOff));
+    if (!marker.isTurningOff && !readOnly) await known.set(id, marker.keyFingerprint);
   }
-  return LocalEncryption._(vault, keys, marker, fixed: fixed);
+  return LocalEncryption._(vault, keys, marker, known: known, id: id, fixed: fixed);
 }
 
 enum LocalEncryptionPhase { off, on, encrypting, decrypting }
@@ -57,13 +117,23 @@ final class LocalEncryptionState {
 
 /// The open local vault's encryption: its state, turning it on and off. One change at a time.
 final class LocalEncryption {
-  LocalEncryption._(this.vault, this.keys, this._marker, {required this.fixed})
-    : state = ValueNotifier(
-        LocalEncryptionState(_marker == null ? LocalEncryptionPhase.off : LocalEncryptionPhase.on),
-      );
+  LocalEncryption._(
+    this.vault,
+    this.keys,
+    this._marker, {
+    required this.known,
+    required this.id,
+    required this.fixed,
+  }) : state = ValueNotifier(
+         LocalEncryptionState(_marker == null ? LocalEncryptionPhase.off : LocalEncryptionPhase.on),
+       );
 
   final Vault vault;
   final VaultKeyStore keys;
+
+  /// What this device remembers, for the vault [id].
+  final KnownEncryption known;
+  final String id;
 
   /// A folder the user picked: other apps read its files, so they aren't encrypted or decrypted
   /// all at once here. What is written into an encrypted one is encrypted, as anywhere.
@@ -118,6 +188,7 @@ final class LocalEncryption {
     final marker = VaultEncryptionMarker(keyFingerprint: record.fingerprint);
     await vault.writeEncryptionMarker(marker);
     _marker = marker;
+    await known.set(id, record.fingerprint);
     final cipher = GitCryptFileCipher(record.key);
     await vault.setCipher(cipher);
     try {
@@ -135,6 +206,8 @@ final class LocalEncryption {
   });
 
   Future<void> _turnOff(VaultKeyRecord record) async {
+    // Before the mark changes: stopped in between, the next open finds nothing odd.
+    await known.set(id, null);
     final marker = (_marker ?? VaultEncryptionMarker(keyFingerprint: record.fingerprint)).turningOff();
     await vault.writeEncryptionMarker(marker);
     _marker = marker;

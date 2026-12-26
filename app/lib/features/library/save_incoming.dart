@@ -281,10 +281,9 @@ class _What extends ConsumerWidget {
           ),
           child: switch (kind) {
             VaultItemKind.pdf when pdf?.first != null => RawImage(image: pdf!.first, fit: BoxFit.cover),
-            VaultItemKind.image => Image.file(
-              File(first.path),
+            VaultItemKind.image => Image(
+              image: CappedImage(FileImage(File(first.path)), height: high * 2),
               fit: BoxFit.cover,
-              cacheHeight: high * 2,
               errorBuilder: (_, _, _) => icon,
             ),
             _ => icon,

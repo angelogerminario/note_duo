@@ -5,6 +5,7 @@ import 'package:git_crypt/git_crypt.dart';
 import 'package:path/path.dart' as p;
 import 'package:sync/src/git/git_crypt_filter.dart';
 import 'package:sync/src/git/git_dart/git_dart_backend.dart';
+import 'package:sync/src/git/git_errors.dart';
 import 'package:test/test.dart';
 import 'package:vault/vault.dart' show windowsRefusesPath;
 
@@ -71,6 +72,8 @@ void main() {
     expect(await statusPaths(repo), isEmpty);
 
     File(p.join(repo.folder, '.gitattributes')).deleteSync();
+    await expectLater(repo.commitWorkTree('off', testAuthor), throwsA(isA<GitEncryptionLost>()));
+    await repo.acceptEncryptionRules();
     await repo.commitWorkTree('off', testAuthor);
     await repo.push();
     expect(String.fromCharCodes(stored('What?.md')), 'why\n');

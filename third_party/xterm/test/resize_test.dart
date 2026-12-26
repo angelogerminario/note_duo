@@ -53,7 +53,7 @@ void main() {
     expect(screen(t).take(3), ['a' * 60, 'b' * 35, 'prompt> X']);
   });
 
-  test('a program redrawing from the cursor up draws over its own rows (Claude Code)', () {
+  test('a program redrawing from the cursor up draws over its own rows', () {
     final t = Terminal()..resize(50, 12);
     t.write('${'answer ' * 12}\r\n${'─' * 49}\r\n> \r\n${'─' * 49}\r\n');
     for (final width in [44, 38, 60]) {

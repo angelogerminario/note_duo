@@ -6,6 +6,7 @@ import 'package:sync/sync.dart' show GitProgressCallback, GitVaultRequest, Wrong
 import 'package:vault/vault.dart' show VaultItemKind;
 import 'package:vault_index/vault_index.dart';
 
+import '../platform/device_auth.dart';
 import 'added_vault.dart';
 import 'device_preferences.dart';
 import 'git/vault_keys.dart';
@@ -52,18 +53,18 @@ class OpenVault extends AsyncNotifier<VaultSession?> {
   /// Switches to [record]. The new vault opens first, so one that can't be opened leaves the open
   /// vault as it is; then it becomes the vault to open at launch and the old one closes in the
   /// background. An encrypted vault whose key isn't on this device closes the open one and asks for
-  /// the key ([VaultLocked] as the state). Switches run one at a time.
+  /// the key ([VaultWaits] as the state). Switches run one at a time.
   Future<void> open(VaultRecord record) => _serial(() async {
     if (_session?.record.id == record.id) return;
     await _closing[record.id];
     final VaultSession next;
     try {
       next = await (await ref.read(vaultHostProvider.future)).open(record);
-    } on VaultLocked catch (locked, stack) {
+    } on VaultWaits catch (waits, stack) {
       if (!ref.mounted) return;
       final previous = _session;
       _session = null;
-      state = AsyncError(locked, stack);
+      state = AsyncError(waits, stack);
       await ref.read(vaultRegistryProvider.notifier).setCurrent(record);
       if (previous != null) _closeInBackground(previous);
       return;
@@ -98,6 +99,24 @@ class OpenVault extends AsyncNotifier<VaultSession?> {
     if (!ref.mounted) return session.close();
     _session = session;
     state = AsyncData(session);
+  });
+
+  /// The vault to open has another encryption than this device remembers ([VaultEncryptionChanged]):
+  /// [keep] the one remembered, or take the folder's; then it opens.
+  Future<void> settleEncryption({required bool keep}) => _serial(() async {
+    if (state.error is! VaultEncryptionChanged) return;
+    final record = (await ref.read(vaultRegistryProvider.future)).current;
+    if (record == null) return;
+    final host = await ref.read(vaultHostProvider.future);
+    await host.settleEncryption(record, keep: keep);
+    try {
+      final session = await host.open(record);
+      if (!ref.mounted) return await session.close();
+      _session = session;
+      state = AsyncData(session);
+    } on VaultWaits catch (waits, stack) {
+      if (ref.mounted) state = AsyncError(waits, stack);
+    }
   });
 
   /// Opens [record], just added from a folder or a repository: one without a look of its own is given
@@ -171,8 +190,16 @@ class OpenVault extends AsyncNotifier<VaultSession?> {
 
   /// Takes [record] off the list. Its files stay where they are, or go first ([deleteFiles]; when they
   /// can't, it stays on the list); its index cache goes. The open vault can't be forgotten (switch
-  /// first).
-  Future<void> forget(VaultRecord record, {bool deleteFiles = false}) => _serial(() async {
+  /// first). One with the lock on asks for Face ID or the passcode first: added again it would have no
+  /// lock. False when that was refused.
+  Future<bool> forget(VaultRecord record, {bool deleteFiles = false}) async {
+    final locked = (await ref.read(devicePreferencesProvider.future)).vaultLock(record.id).isEnabled;
+    if (locked && !await ref.read(deviceAuthProvider).authenticate('Remove a locked vault')) return false;
+    await _forget(record, deleteFiles: deleteFiles);
+    return true;
+  }
+
+  Future<void> _forget(VaultRecord record, {required bool deleteFiles}) => _serial(() async {
     if (record.id == _session?.record.id) return;
     if (deleteFiles) {
       final list = await ref.read(vaultRegistryProvider.future);

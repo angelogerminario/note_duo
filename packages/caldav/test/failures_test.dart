@@ -138,4 +138,34 @@ void main() {
     expect(found.single.name, 'My Work');
     expect(found.single.writable, isTrue);
   });
+
+  test('the password goes to no other server, by a redirect or an address in an answer', () async {
+    const there = 'https://dav.example.org/';
+    await serve((request) async {
+      request.response.headers.set('location', there);
+      await status(request, 302);
+    });
+    await expectLater(client.discover(uri), fails('sends you on to dav.example.org'));
+    await serve(
+      (request) => status(
+        request,
+        207,
+        '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/</d:href><d:propstat><d:prop>'
+        '<d:current-user-principal><d:href>$there</d:href></d:current-user-principal>'
+        '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>',
+      ),
+    );
+    await expectLater(client.discover(uri), fails('sends you on to dav.example.org'));
+  });
+
+  test('hosts of one domain belong together', () {
+    expect(sameSite('caldav.icloud.com', 'p12-caldav.icloud.com'), isTrue);
+    expect(sameSite('example.com', 'dav.Example.com'), isTrue);
+    expect(sameSite('a.co.uk', 'b.co.uk'), isFalse);
+    expect(sameSite('dav.a.co.uk', 'a.co.uk'), isTrue);
+    expect(sameSite('example.com', 'example.org'), isFalse);
+    expect(sameSite('localhost', '127.0.0.1'), isTrue);
+    expect(sameSite('example.com', 'localhost'), isFalse);
+    expect(sameSite('10.0.0.1', '9.0.0.1'), isFalse);
+  });
 }

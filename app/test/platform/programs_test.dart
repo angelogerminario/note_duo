@@ -1,7 +1,11 @@
-// What a vault's file or a note's link may never start on Windows and Linux (internal 1334, 1347).
+// What a vault's file or a note's link may never start on a computer (internal 1334, 1347).
+import 'dart:io';
+
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/platform/file_views.dart';
+import 'package:note_duo/platform/link_opener.dart';
 
 void main() {
   test('scripts, installers and disk images are programs too; a stream is its file', () {
@@ -58,5 +62,60 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     expect(await openWindowsFile('C:/Notes/Plan #2.md'), isTrue);
     expect((told!.method, (told!.arguments as Map)['path']), ('open', r'C:\Notes\Plan #2.md'));
+  });
+
+  test('the Mac is no exception; a link into another app asks first', () {
+    for (final link in [
+      'file:///Users/me/x.terminal',
+      'file:///Applications/Notes.app',
+      'file://server/a.pdf',
+    ]) {
+      expect(mayOpenLink(Uri.parse(link), desktop: true), isFalse, reason: link);
+    }
+    for (final link in [
+      'https://example.com',
+      'mailto:ada@example.com',
+      'tel:123',
+      'file:///a.pdf',
+      'C:/a.pdf',
+    ]) {
+      expect(opensAtOnce(Uri.parse(link)), isTrue, reason: link);
+    }
+    for (final link in [
+      'smb://server/a',
+      'ssh://host',
+      'shortcuts://run-shortcut?name=x',
+      'obsidian://open',
+    ]) {
+      expect(opensAtOnce(Uri.parse(link)), isFalse, reason: link);
+    }
+  });
+
+  test('a file that may run, or a link to a program, is one whatever its name', () {
+    final folder = Directory.systemTemp.createTempSync('programs');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    String file(String name, {bool runs = false}) {
+      final path = (File('${folder.path}/$name')..writeAsStringSync('x')).path;
+      if (runs) Process.runSync('chmod', ['+x', path]);
+      return path;
+    }
+
+    expect(runsWhenOpened(file('tool', runs: true)), isTrue);
+    expect(runsWhenOpened(file('tool.odd', runs: true)), isTrue);
+    expect(runsWhenOpened(file('plan.pdf', runs: true)), isFalse, reason: 'as on a USB stick');
+    expect(runsWhenOpened(file('README')), isFalse);
+    final link = Link('${folder.path}/report.pdf')..createSync(file('a.command'));
+    expect(runsWhenOpened(link.path), isTrue);
+  }, skip: Platform.isWindows);
+
+  test('the question about a link: a yes opens, a no and one asked over do not', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final questions = container.read(linkQuestionProvider.notifier);
+    final first = questions.ask(Uri.parse('smb://a')), second = questions.ask(Uri.parse('smb://b'));
+    expect(await first, isFalse);
+    container.read(linkQuestionProvider)!.answer(open: true);
+    expect(await second, isTrue);
+    expect(container.read(linkQuestionProvider), isNull);
   });
 }

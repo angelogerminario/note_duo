@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -153,15 +154,22 @@ final class GitHubSignInError implements Exception {
 /// github.com, polled until they do, and the renewal of expiring tokens. No client secret:
 /// device-flow tokens renew without one.
 class GitHubDeviceFlow {
-  GitHubDeviceFlow(this.app, {Future<void> Function(Duration)? wait, DateTime Function()? now})
-    : wait = wait ?? Future<void>.delayed,
-      now = now ?? DateTime.now;
+  GitHubDeviceFlow(
+    this.app, {
+    Future<void> Function(Duration)? wait,
+    DateTime Function()? now,
+    this.answerWithin = const Duration(seconds: 20),
+  }) : wait = wait ?? Future<void>.delayed,
+       now = now ?? DateTime.now;
 
   final GitHubApp app;
 
   /// Between two polls (tests skip the wait).
   final Future<void> Function(Duration) wait;
   final DateTime Function() now;
+
+  /// How long a request may take: one a phone cut while the browser was in front never ends by itself.
+  final Duration answerWithin;
 
   static const _deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 
@@ -183,9 +191,9 @@ class GitHubDeviceFlow {
   }
 
   /// Asks every [DeviceCode.interval] until the user approves (the tokens) or [cancelled]
-  /// says to stop (null). GitHub out of reach for a poll is asked again at the next: on Android
-  /// GitHub's page covers the app, and a phone may cut a hidden app's network meanwhile ("failed
-  /// host lookup"). Out of time while it is, that is what is said.
+  /// says to stop (null). GitHub out of reach for a poll is asked again at the next: the browser
+  /// covers the app, and a phone may cut a hidden app's network meanwhile ("failed host lookup").
+  /// Out of time while it is, that is what is said.
   Future<OAuthTokens?> poll(DeviceCode code, {bool Function()? cancelled}) async {
     var interval = code.interval;
     GitNetworkError? unreached;
@@ -252,22 +260,9 @@ class GitHubDeviceFlow {
   Future<Map<String, Object?>> _post(String path, Map<String, String> form) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final request = await client.postUrl(Uri.parse('${app.web}$path'));
-      request.headers
-        ..set(HttpHeaders.acceptHeader, 'application/json')
-        ..set(HttpHeaders.contentTypeHeader, 'application/x-www-form-urlencoded')
-        ..set(HttpHeaders.userAgentHeader, 'NoteDuo');
-      request.write(Uri(queryParameters: form).query);
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      Object? json;
-      try {
-        json = jsonDecode(body);
-      } on FormatException {
-        json = null;
-      }
-      if (json is Map<String, Object?>) return json;
-      throw GitServerError(response.statusCode);
+      return await _answer(client, path, form).timeout(answerWithin);
+    } on TimeoutException {
+      throw GitNetworkError('No answer from ${Uri.parse(app.web).host}');
     } on SocketException catch (e) {
       throw GitNetworkError(e.message);
     } on HandshakeException catch (e) {
@@ -278,5 +273,24 @@ class GitHubDeviceFlow {
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<Map<String, Object?>> _answer(HttpClient client, String path, Map<String, String> form) async {
+    final request = await client.postUrl(Uri.parse('${app.web}$path'));
+    request.headers
+      ..set(HttpHeaders.acceptHeader, 'application/json')
+      ..set(HttpHeaders.contentTypeHeader, 'application/x-www-form-urlencoded')
+      ..set(HttpHeaders.userAgentHeader, 'NoteDuo');
+    request.write(Uri(queryParameters: form).query);
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    Object? json;
+    try {
+      json = jsonDecode(body);
+    } on FormatException {
+      json = null;
+    }
+    if (json is Map<String, Object?>) return json;
+    throw GitServerError(response.statusCode);
   }
 }

@@ -57,6 +57,13 @@ abstract interface class GitBackend {
   Future<void> setFilter(GitFilter? filter);
   Future<String?> filterIdentity();
 
+  /// Agrees to the encryption rules in the folder, also where they encrypt less than before
+  /// (`GitEncryptionLost`).
+  Future<void> acceptEncryptionRules();
+
+  /// Puts back the rules agreed to before.
+  Future<void> restoreEncryptionRules();
+
   /// Files that differ from the last commit.
   Future<List<GitChange>> status();
 

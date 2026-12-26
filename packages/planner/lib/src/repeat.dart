@@ -1,6 +1,7 @@
 import 'package:rrule/rrule.dart';
 
 import 'days.dart';
+import 'rule_times.dart';
 
 /// How an event repeats: the editor's choices, and [custom] for any other rule a note holds
 /// (several weekdays, a COUNT, the second Tuesday…), kept as written.
@@ -149,8 +150,8 @@ String ruleFor(Repeat repeat, DateTime start, {DateTime? until, Set<int> days = 
   return until == null ? base : '$base;UNTIL=${until.year}${two(until.month)}${two(until.day)}';
 }
 
-/// The days a rule of its own falls on, from its first start: computed with the `rrule`
-/// package as far as they are asked for, then kept.
+/// The days a rule of its own falls on, from its first start: computed as far as they are asked
+/// for ([ruleDays]), then kept.
 final class RuleDays {
   RuleDays._(this._rule);
 
@@ -161,11 +162,8 @@ final class RuleDays {
 
   /// The rule [text], or null when it can't be read.
   static RuleDays? parse(String text) {
-    try {
-      return RuleDays._(RecurrenceRule.fromString('RRULE:${_clean(text)}'));
-    } on Object {
-      return null;
-    }
+    final rule = readRecurrence(_clean(text));
+    return rule == null ? null : RuleDays._(rule);
   }
 
   static int _number(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000;
@@ -173,19 +171,16 @@ final class RuleDays {
   /// Whether a time from [first] falls on [day].
   bool contains(DateTime first, DateTime day) {
     final want = _number(day);
-    _next ??= _rule
-        .getInstances(start: DateTime.utc(first.year, first.month, first.day, first.hour, first.minute))
-        .iterator;
+    _next ??= ruleDays(
+      _rule,
+      DateTime.utc(first.year, first.month, first.day, first.hour, first.minute),
+    ).iterator;
     while (!_done && (_days.isEmpty || _days.last < want)) {
-      if (_days.length > 20000 || !_next!.moveNext()) {
+      if (_days.length > 20000 || !_moveNext()) {
         _done = true;
       } else {
-        final d = _next!.current;
-        if (d.year > 2200) {
-          _done = true;
-        } else {
-          _days.add(_number(d));
-        }
+        final d = _number(_next!.current);
+        if (_days.isEmpty || _days.last < d) _days.add(d);
       }
     }
     var lo = 0, hi = _days.length - 1;
@@ -195,5 +190,14 @@ final class RuleDays {
       _days[mid] < want ? lo = mid + 1 : hi = mid - 1;
     }
     return false;
+  }
+
+  /// False at the end, and for a step past any date (`INTERVAL=99999999999`).
+  bool _moveNext() {
+    try {
+      return _next!.moveNext();
+    } on Object {
+      return false;
+    }
   }
 }

@@ -1,11 +1,10 @@
-import 'package:rrule/rrule.dart';
-
 import 'days.dart';
 import 'event.dart';
 import 'ics_event.dart';
 import 'ics_lines.dart';
 import 'ics_zone.dart';
 import 'repeat.dart';
+import 'rule_times.dart';
 
 // Calendar objects written back to a CalDAV server (internal 1128): a new event's whole text;
 // a change as the few lines it touches, everything else in the object (guests, alarms set in
@@ -37,7 +36,7 @@ String icsNewEvent(CalEvent e, {required String uid, required DateTime now, Stri
   }
   if (e.location case final l? when l.isNotEmpty) ev.add('LOCATION:${icsEscape(l)}');
   if (e.notes case final n? when n.isNotEmpty) ev.add('DESCRIPTION:${icsEscape(n)}');
-  if (e.link case final u? when u.isNotEmpty) ev.add('URL:$u');
+  if (e.link case final u? when u.isNotEmpty) ev.add('URL:${_oneLine(u)}');
   if (e.reminder case final m?) ev.addAlarm(m, e.title);
   return icsFold([..._head, ...?timezone, ...ev.lines, 'END:VCALENDAR']);
 }
@@ -178,7 +177,10 @@ bool _apply(IcsEvent ev, CalEvent was, CalEvent now, DateTime stamp, {bool rule 
   var changed = false, timed = false;
   void text(String name, String? before, String? after, {bool escape = true}) {
     if ((before ?? '') == (after ?? '')) return;
-    ev.set(name, after == null || after.isEmpty ? null : '$name:${escape ? icsEscape(after) : after}');
+    ev.set(
+      name,
+      after == null || after.isEmpty ? null : '$name:${escape ? icsEscape(after) : _oneLine(after)}',
+    );
     changed = true;
   }
 
@@ -267,20 +269,23 @@ String _until(String rule, DateTime at, IcsTimeKind kind) {
   return [...parts, 'UNTIL=${last.substring(last.indexOf(':') + 1)}'].join(';');
 }
 
+/// A link as a line of its own can hold it: a line break in it would start a line of ours.
+String _oneLine(String link) => link.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '');
+
 /// [rule] for the later times of a series split at [at]: a COUNT less the times before.
 String _remaining(String rule, DateTime first, DateTime at) {
   final count = RegExp(r'COUNT=(\d+)', caseSensitive: false).firstMatch(rule);
   if (count == null) return rule;
-  int before;
+  var before = 0;
   try {
     DateTime wall(DateTime d) => DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
-    before = RecurrenceRule.fromString(
-      'RRULE:$rule',
-    ).getInstances(start: wall(first)).takeWhile((t) => t.isBefore(wall(at))).length;
+    if (readRecurrence(rule) case final r?) {
+      before = ruleTimes(r, wall(first)).takeWhile((t) => t.isBefore(wall(at))).length;
+    }
   } on Object {
     before = 0;
   }
-  final left = (int.parse(count[1]!) - before).clamp(1, 1 << 30);
+  final left = ((int.tryParse(count[1]!) ?? 1 << 30) - before).clamp(1, 1 << 30);
   return rule.replaceFirst(count[0]!, 'COUNT=$left');
 }
 

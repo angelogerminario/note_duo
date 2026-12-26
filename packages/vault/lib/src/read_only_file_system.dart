@@ -28,6 +28,9 @@ final class ReadOnlyFileSystem implements FileSystem {
   Future<void> append(String path, Uint8List bytes, {required int length}) => _refuse(path);
 
   @override
+  Future<bool> leadsOut(String path) => inner.leadsOut(path);
+
+  @override
   Future<void> createFolder(String path) => _refuse(path);
 
   @override

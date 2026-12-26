@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'libc.dart';
+import 'output_window.dart';
 import 'pty.dart';
 
 /// [Pty] on macOS and Linux: a pseudo-terminal of its own; the program sees its own session
@@ -15,7 +16,7 @@ import 'pty.dart';
 /// Reading and writing run in two worker isolates (each blocks on the terminal), so the
 /// caller's isolate never waits.
 final class PosixPty implements Pty {
-  PosixPty._(this.pid, this._master, this._output, this._writer, this._exit);
+  PosixPty._(this.pid, this._master, this._output, this._writer, this._taken, this._exit);
 
   /// [Pty.start] here.
   static Future<PosixPty> start(
@@ -30,8 +31,11 @@ final class PosixPty implements Pty {
     final output = StreamController<Uint8List>();
     final exit = Completer<int?>();
     final fromReader = ReceivePort();
+    final window = Completer<SendPort>();
     fromReader.listen((message) {
       switch (message) {
+        case final SendPort taken:
+          window.complete(taken);
         case final TransferableTypedData data:
           output.add(data.materialize().asUint8List());
         case (final int? code,):
@@ -44,7 +48,7 @@ final class PosixPty implements Pty {
     final fromWriter = ReceivePort();
     await Isolate.spawn(_writeLoop, (fd: master, port: fromWriter.sendPort));
     final writer = await fromWriter.first as SendPort;
-    return PosixPty._(pid, master, output, writer, exit);
+    return PosixPty._(pid, master, output, writer, await window.future, exit);
   }
 
   /// Its process group's and session's id too.
@@ -54,11 +58,17 @@ final class PosixPty implements Pty {
   final int _master;
   final StreamController<Uint8List> _output;
   final SendPort _writer;
+
+  /// Told what of [output] was read ([outputAhead]).
+  final SendPort _taken;
   final Completer<int?> _exit;
   var _closed = false;
 
   @override
-  Stream<Uint8List> get output => _output.stream;
+  late final Stream<Uint8List> output = _output.stream.map((bytes) {
+    _taken.send(bytes.length);
+    return bytes;
+  });
 
   @override
   Future<int?> get exitCode => _exit.future;
@@ -90,6 +100,7 @@ final class PosixPty implements Pty {
     if (_closed) return;
     _closed = true;
     _writer.send(null);
+    _taken.send(null);
     if (!_exit.isCompleted) {
       killPid(-pid, sighup);
       await _exit.future.timeout(
@@ -223,18 +234,22 @@ Pointer<Pointer<Uint8>> _cList(Arena arena, List<String> strings) {
 
 /// The reading isolate: what the terminal gives, until the program's side closes; then its
 /// exit code (a record, so it can't be taken for output).
-void _readLoop(({int fd, int pid, SendPort port}) job) {
+Future<void> _readLoop(({int fd, int pid, SendPort port}) job) async {
+  final window = OutputWindow();
+  job.port.send(window.port);
   final buffer = malloc<Uint8>(65536);
   for (;;) {
     final n = readFd(job.fd, buffer, 65536);
     if (n > 0) {
       job.port.send(TransferableTypedData.fromList([Uint8List.fromList(buffer.asTypedList(n))]));
+      await window.sent(n);
     } else if (n < 0 && errno == eintr) {
       continue;
     } else {
       break; // 0, or EIO: every program on the terminal has closed it
     }
   }
+  window.close();
   malloc.free(buffer);
   final status = malloc<Int>();
   int got;

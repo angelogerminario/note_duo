@@ -26,6 +26,9 @@ These stay visible to anyone who has the repository or the folder:
 
 Encryption doesn't protect against someone who can use your unlocked device.
 
+The search index of an open vault holds the text of its notes and isn't encrypted. It is in the app's own folder on each device, never
+in the vault.
+
 Nobody can recover a lost key. Without the recovery phrase or the key file, and without a device that still has the key, the
 notes are gone.
 
@@ -109,6 +112,9 @@ stay encrypted, and the key is kept to open them.
 
 Commits in an encrypted vault don't name notes. They say `<device>: updated notes`.
 
+Each device remembers that the vault is encrypted. If a change to `.gitattributes` from another device would store a note readable, the
+sync stops before it commits. You choose to keep the vault encrypted, which mends `.gitattributes`, or to upload readable files from now on.
+
 A device without the key downloads the repository but writes no files and commits nothing until it gets the key. It tries the
 keys it has before it asks. `.git/noteduo/settings.json` keeps the fingerprint of the vault's key as `encryptionKey`.
 
@@ -133,6 +139,9 @@ One file stays plain, `.noteduo/encryption.json`:
 `state` is `on`, or `off` while the vault is being decrypted. The file is written before the first file is encrypted and
 removed after the last one is decrypted. If the app stops halfway, the next time the vault opens it finishes. A vault that is half
 converted still reads, because plain files are read as they are.
+
+Each device remembers which key a vault uses, in the app's own folder. If `encryption.json` is gone, says `off` or names another key, the vault
+doesn't open until you choose: keep its encryption, or take what the file says.
 
 Files that other apps put in the folder are encrypted the next time the vault opens.
 

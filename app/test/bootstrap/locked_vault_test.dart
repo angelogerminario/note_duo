@@ -56,6 +56,27 @@ void main() {
     await closeApp(tester);
   });
 
+  for (final keep in [true, false]) {
+    testWidgets('encryption changed outside: ${keep ? 'kept' : 'opened without it'}', (tester) async {
+      final host = FakeVaultHost()..files['a'] = await encryptedVault(record);
+      await host.keys.save(record);
+      await host.known.set('a', record.fingerprint);
+      final mark = VaultEncryptionMarker.path.value;
+      await host.files['a']!.delete(mark);
+      await pumpNoteDuo(tester, host, MemoryVaultRegistryStore(const VaultList([vaultA, vaultB], 'a')));
+      expect(find.text('Encryption of “Alpha” was turned off'), findsOneWidget);
+      expect(find.text('Beta'), findsWidgets, reason: 'the other vaults are offered');
+
+      await tester.tap(key(keep ? 'encryption-changed-keep' : 'encryption-changed-accept'));
+      await tester.pumpAndSettle();
+      expect(key('vault-status'), findsOneWidget);
+      final now = await Vault.encryptionMarker(host.files['a']!);
+      expect(now?.isTurningOff, !keep);
+      expect(await host.known.of('a'), keep ? record.fingerprint : null);
+      await closeApp(tester);
+    });
+  }
+
   testWidgets('switching to a locked vault closes the open one and asks for the key', (tester) async {
     final host = FakeVaultHost()..files['a'] = await encryptedVault(record);
     final store = MemoryVaultRegistryStore(const VaultList([vaultA, vaultB], 'b'));

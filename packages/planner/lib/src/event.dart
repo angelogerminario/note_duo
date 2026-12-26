@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'days.dart';
 import 'repeat.dart';
 import 'urgency.dart';
@@ -214,7 +216,10 @@ final class CalEvent {
     final back = allDay
         ? daysBetween(start, end)
         : daysBetween(start, end.subtract(const Duration(minutes: 1)));
-    for (var i = 0; i <= back; i++) {
+    // One that never repeats started when it did: an event may say it lasts thousands of years.
+    final least = repeats ? 0 : math.max(0, daysBetween(start, d));
+    final most = repeats ? math.min(back, 3700) : math.min(back, least);
+    for (var i = least; i <= most; i++) {
       final from = addDays(d, -i);
       if (!startsOn(from)) continue;
       final s = allDay ? from : DateTime(from.year, from.month, from.day, start.hour, start.minute);

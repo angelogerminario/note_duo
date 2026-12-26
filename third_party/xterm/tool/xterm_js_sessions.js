@@ -47,7 +47,7 @@ function sessionOf(kind, random) {
     () => times(1 + n(12), () => text() + '\r\n').join(''),
     () => '\r',
   ];
-  // As programs built on Ink (Claude Code) redraw: up line by line, then everything anew.
+  // As programs built on Ink redraw: up line by line, then everything anew.
   const ink = [
     () => (CSI + '2K' + CSI + '1A').repeat(1 + n(6)) + CSI + '2K' + CSI + 'G',
     () => CSI + 'H' + CSI + '2J' + CSI + '3J',

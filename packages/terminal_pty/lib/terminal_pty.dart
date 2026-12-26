@@ -11,6 +11,7 @@ export 'src/pty.dart' show Pty, PtyException;
 export 'src/shell.dart'
     show
         ShellCommand,
+        canTypePath,
         defaultShell,
         shellEnvironment,
         shellPaths,

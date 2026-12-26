@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vault/vault.dart';
 
+import '../../design/design.dart';
 import 'picture_bytes.dart';
 
 /// The sheet under a picture one can see through.
@@ -17,7 +18,7 @@ final pictureGroundProvider = FutureProvider.autoDispose.family<Color?, VaultPat
   final bytes = await ref.watch(pictureBytesProvider(path).future);
   if (bytes.isEmpty) return null;
   // Small: a look at it is enough.
-  final codec = await ui.instantiateImageCodec(bytes, targetWidth: 32);
+  final codec = await CappedImage.codec(bytes, width: 32);
   try {
     final image = (await codec.getNextFrame()).image;
     final pixels = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);

@@ -81,7 +81,7 @@ extension VaultEncryption on Vault {
       data.length <= cipher.headerLength ? data : Uint8List.sublistView(data, 0, cipher.headerLength);
 
   /// Every file, hidden ones included, except `.git` at the root, `.DS_Store` and our own
-  /// temporary files; sorted.
+  /// temporary files; sorted. What a link outside the vault leads to isn't the vault's to change.
   Future<List<VaultPath>> _allFiles() async {
     final out = <VaultPath>[];
     final pending = [VaultPath.root];
@@ -97,7 +97,7 @@ extension VaultEncryption on Vault {
         if (folder.isRoot && entry.name == '.git') continue;
         if (entry.name == '.DS_Store' || entry.name.startsWith('.noteduo-tmp-')) continue;
         final path = folder.child(entry.name);
-        if (path == null) continue;
+        if (path == null || await fs.leadsOut(path.value)) continue;
         if (entry.stat.isFolder) {
           pending.add(path);
         } else {
