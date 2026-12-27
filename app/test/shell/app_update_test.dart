@@ -17,6 +17,7 @@ final class FakeUpdates implements AppUpdates {
   final _reports = StreamController<UpdateReport>.broadcast(sync: true);
 
   void say(Map<String, Object?> message) => _reports.add(UpdateReport.of(message)!);
+  void tell(UpdateReport report) => _reports.add(report);
 
   @override
   Stream<UpdateReport> get reports => _reports.stream;
@@ -111,6 +112,20 @@ void main() {
     await tester.tap(_key('update-restart'));
     await tester.pumpAndSettle();
     expect(updates.calls.last, 'restart');
+  });
+
+  testWidgets('where the app can’t replace itself, About offers the download', (tester) async {
+    final updates = FakeUpdates();
+    await _pump(tester, updates);
+    updates.tell(const UpdateReport(UpdateStage.found, version: '0.2.0', size: 118000000, byHand: true));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('sidebar-update'));
+    await tester.pumpAndSettle();
+    expect(find.text('Note Duo 0.2.0 is available'), findsOneWidget);
+    expect(find.descendant(of: _key('update-install'), matching: find.text('Download')), findsOneWidget);
+    await tester.tap(_key('update-install'));
+    await tester.pumpAndSettle();
+    expect(updates.calls.last, 'install');
   });
 
   testWidgets('About: up to date, no connection, and the daily look switched off', (tester) async {

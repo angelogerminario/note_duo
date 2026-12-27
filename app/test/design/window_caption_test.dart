@@ -190,4 +190,53 @@ void main() {
     expect(chrome.calls, ['light']);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('the app under the band isn’t built anew when the band comes, or goes in full screen', (
+    tester,
+  ) async {
+    final chrome = FakeWindowChrome();
+    _Started.count = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [windowChromeProvider.overrideWithValue(chrome)],
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(1000, 700)),
+            child: FBasicTheme(
+              data: FTheme.neutral.light.desktop,
+              child: const WindowCaptionHost(child: _Started()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(chrome.laidOut, isNotNull);
+    for (final on in [true, false]) {
+      chrome.setFullScreen(on);
+      await tester.pumpAndSettle();
+    }
+    expect(_Started.count, 1);
+  });
+}
+
+class _Started extends StatefulWidget {
+  const _Started();
+
+  static int count = 0;
+
+  @override
+  State<_Started> createState() => _StartedState();
+}
+
+class _StartedState extends State<_Started> {
+  @override
+  void initState() {
+    super.initState();
+    _Started.count++;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

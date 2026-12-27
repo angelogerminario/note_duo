@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:json_canvas/json_canvas.dart';
@@ -5,8 +7,10 @@ import 'package:json_canvas/json_canvas.dart';
 import '../../design/design.dart';
 import '../../surface/board_viewport.dart';
 import '../../surface/toolbar_edge.dart';
+import '../../surface/toolbar_stand.dart';
 import '../../surface/zoom_pill.dart';
 import '../document/canvas_document.dart';
+import '../recording/canvas_recordings.dart';
 import 'board_map.dart';
 import 'board_selection.dart';
 import 'canvas_toolbar.dart';
@@ -14,8 +18,8 @@ import 'canvas_toolbar.dart';
 /// The board's bottom right corner (CANVAS.md §3): while part of the board is out of view, a
 /// small map of it with the view on it ([BoardMap]: a tap or a drag goes there) over Whole
 /// Board, which shows all of it; under them, in a wider window, the zoom pill (−, the zoom,
-/// +; the zoom clicked fits the board). On a phone it stands over the toolbar, on the folded
-/// Duo beside its rail; in a wider window on the toolbar's own line where both fit, else over
+/// +; the zoom clicked fits the board). On a phone it stands over the toolbar at the bottom, beside
+/// one up the right side; in a wider window on the toolbar's own line where both fit, else over
 /// it. The map is away while a tool draws; all of it while something is typed.
 class BoardCorner extends ConsumerWidget {
   const BoardCorner({
@@ -27,6 +31,7 @@ class BoardCorner extends ConsumerWidget {
     required this.onWhole,
     required this.onSpot,
     required this.onZoom,
+    this.recordings,
   });
 
   final CanvasDocument document;
@@ -43,23 +48,24 @@ class BoardCorner extends ConsumerWidget {
   /// Zooms by a factor around the middle.
   final ValueChanged<double> onZoom;
 
+  /// Their bar is at the bottom while a phone's toolbar is at the top: the map keeps over it.
+  final CanvasRecordings? recordings;
+
   static const _margin = CanvasToolbar.margin, _gap = 12.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phone = PhoneToolbarPlace.of(context), safe = MediaQuery.paddingOf(context);
-    final edge = ref.watch(ToolbarEdge.preference.provider);
+    final stand = ToolbarStand.of(context, ref), edge = stand.edge, phone = stand.isPhone;
+    final safe = MediaQuery.paddingOf(context);
     const bar = ToolbarMetrics.height + _gap;
     // Beside the longest toolbar, on its line.
     final beside = size.width >= CanvasToolbar.longest + 2 * (ZoomPill.width + 2 * _margin);
     final EdgeInsets insets;
-    if (phone != null) {
+    if (phone) {
       final low = PhoneToolbarPlace.lowInset(context);
       insets = EdgeInsets.only(
-        right: phone == PhoneToolbarPlace.right
-            ? 2 * phone.sideInset(context) + ToolbarMetrics.height
-            : _margin,
-        bottom: phone.upright ? low : low + bar,
+        right: math.max(_margin, stand.phoneRoom(context).right),
+        bottom: edge == ToolbarEdge.bottom ? low + bar : low,
       );
     } else {
       insets =
@@ -75,8 +81,14 @@ class BoardCorner extends ConsumerWidget {
                 },
           );
     }
-    return Padding(
-      padding: insets,
+    return ListenableBuilder(
+      listenable: Listenable.merge([recordings]),
+      builder: (context, corner) => Padding(
+        padding: phone && edge == ToolbarEdge.top && (recordings?.showsBar ?? false)
+            ? insets.copyWith(bottom: safe.bottom + 12 + bar)
+            : insets,
+        child: corner,
+      ),
       child: Align(
         alignment: Alignment.bottomRight,
         child: ListenableBuilder(
@@ -86,7 +98,7 @@ class BoardCorner extends ConsumerWidget {
             final typing = board.editing != null || board.labelEditing != null || board.typing;
             final free = ActiveSide.of(context) && !typing;
             // Off the toolbar's line, the pen's panel would lie on it.
-            final clear = board.styling == null || (phone == null && beside);
+            final clear = board.styling == null || (!phone && beside);
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -137,7 +149,7 @@ class BoardCorner extends ConsumerWidget {
                           ),
                         ),
                 ),
-                if (phone == null)
+                if (!phone)
                   Appear(
                     visible: free && clear,
                     alignment: Alignment.bottomRight,

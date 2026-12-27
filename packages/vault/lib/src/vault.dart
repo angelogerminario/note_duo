@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'config.dart';
 import 'file_system.dart';
 import 'folder_look.dart';
+import 'io_file_system.dart';
 import 'snapshot.dart';
 import 'text_decoding.dart';
 import 'vault_encryption.dart';
@@ -22,7 +23,7 @@ part 'vault_watch.dart';
 
 /// The only way the app touches vault files.
 ///
-/// - Calls run one at a time, in order (an operation queue instead of an actor).
+/// - Calls run one at a time, in order (a queue).
 /// - Writes are atomic ([FileSystem.write]).
 /// - Hidden paths (`.noteduo/`, `.obsidian/`, `.trash/`, `.git/`) are left out of listings.
 /// - Delete moves to `.trash/` (Obsidian-compatible), never deletes; [VaultTrash.restore] puts back.
@@ -160,6 +161,16 @@ final class Vault {
   Future<void> create(VaultPath path, Uint8List bytes) =>
       _serial(() => _write(path, bytes, mustNotExist: true, validate: true));
 
+  /// [create] with the content of the file at [source] on this device, copied in pieces where the
+  /// vault keeps files as they are, so a big one is never whole in memory.
+  Future<void> createFromFile(VaultPath path, String source) => _serial(() async {
+        final fs = this.fs;
+        if (fs is IoFileSystem && _cipher == null) {
+          return _place(path, () => fs.copyIn(source, path.value), mustNotExist: true, validate: true);
+        }
+        return _write(path, await readOutside(source), mustNotExist: true, validate: true);
+      });
+
   /// Adds [bytes] at the end of the file at [path] (a PDF's update, docs/formats/PDF.md), which
   /// must be [length] bytes long as read ([VaultFileChanged] if not, nothing written). In an
   /// encrypted local vault the file is written whole again, encrypted.
@@ -180,6 +191,12 @@ final class Vault {
       });
 
   Future<void> _write(VaultPath path, Uint8List bytes,
+          {required bool mustNotExist, required bool validate}) =>
+      _place(path, () async => fs.write(path.value, await _encode(path, bytes)),
+          mustNotExist: mustNotExist, validate: validate);
+
+  /// Runs [put], which writes the file at [path], once its folders are there; then reports it.
+  Future<void> _place(VaultPath path, Future<void> Function() put,
       {required bool mustNotExist, required bool validate}) async {
     if (path.isRoot) throw const VaultInvalidName('');
     final s = await fs.stat(path.value);
@@ -189,10 +206,9 @@ final class Vault {
       throw VaultInvalidName(path.name);
     }
     final newFolders = await _missingAncestors(path);
-    final onDisk = await _encode(path, bytes);
     await _guard(path, () async {
       if (newFolders.isNotEmpty) await fs.createFolder(path.parent!.value);
-      await fs.write(path.value, onDisk);
+      await put();
     });
     for (final folder in newFolders) {
       await _recordOwn(VaultCreated(folder));

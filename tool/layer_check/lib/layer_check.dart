@@ -21,6 +21,7 @@ const Map<String, Set<String>> pureDeps = {
   'theme_files': {},
   'caldav': {},
   'terminal_pty': {},
+  'self_update': {},
 };
 
 /// Flutter workspace packages → the workspace packages each may depend on. Libraries for any

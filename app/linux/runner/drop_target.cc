@@ -19,17 +19,46 @@ void send(gpointer channel, const gchar* method, FlValue* arguments) {
   fl_method_channel_invoke_method(FL_METHOD_CHANNEL(channel), method, arguments, nullptr, nullptr, nullptr);
 }
 
+// The drag over the window now, and Dart's last answer for it: whether a drop there is taken.
+struct Drag {
+  GdkDragContext* context = nullptr;
+  guint time = 0;
+  bool taken = true;
+};
+Drag drag;
+
+void tell(GdkDragContext* context, bool taken, guint time) {
+  gdk_drag_status(context, taken ? GDK_ACTION_COPY : static_cast<GdkDragAction>(0), time);
+}
+
+void answered_cb(GObject* channel, GAsyncResult* result, gpointer context) {
+  g_autoptr(FlMethodResponse) response =
+      fl_method_channel_invoke_method_finish(FL_METHOD_CHANNEL(channel), result, nullptr);
+  if (response == nullptr || context != drag.context) return;  // the drag has gone
+  FlValue* answer = fl_method_response_get_result(response, nullptr);
+  if (answer == nullptr || fl_value_get_type(answer) != FL_VALUE_TYPE_BOOL) return;
+  const bool taken = fl_value_get_bool(answer);
+  if (taken == drag.taken) return;
+  drag.taken = taken;
+  tell(drag.context, taken, drag.time);
+}
+
 gboolean motion_cb(GtkWidget* widget, GdkDragContext* context, gint x, gint y, guint time, gpointer channel) {
   const bool wanted = gtk_drag_dest_find_target(widget, context, nullptr) != GDK_NONE;
-  gdk_drag_status(context, wanted ? GDK_ACTION_COPY : static_cast<GdkDragAction>(0), time);
+  if (context != drag.context) drag = {context, time, true};
+  drag.time = time;
+  tell(context, wanted && drag.taken, time);
   if (wanted) {
     g_autoptr(FlValue) at = point(x, y);
-    send(channel, "over", at);
+    fl_method_channel_invoke_method(FL_METHOD_CHANNEL(channel), "over", at, nullptr, answered_cb, context);
   }
   return TRUE;
 }
 
-void leave_cb(GtkWidget*, GdkDragContext*, guint, gpointer channel) { send(channel, "exit", nullptr); }
+void leave_cb(GtkWidget*, GdkDragContext*, guint, gpointer channel) {
+  drag = {};
+  send(channel, "exit", nullptr);
+}
 
 gboolean drop_cb(GtkWidget* widget, GdkDragContext* context, gint, gint, guint time, gpointer) {
   const GdkAtom target = gtk_drag_dest_find_target(widget, context, nullptr);

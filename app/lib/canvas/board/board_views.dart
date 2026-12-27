@@ -5,6 +5,7 @@ import 'package:json_canvas/json_canvas.dart';
 
 import '../../design/design.dart';
 import '../../surface/board_viewport.dart';
+import '../../surface/toolbar_stand.dart';
 import '../../surface/viewport_glide.dart';
 import '../cards/card_strip.dart' show StripGeometry;
 import 'board_reveal.dart';
@@ -39,23 +40,22 @@ mixin BoardViews<T extends StatefulWidget> on BoardReveal<T> {
   /// rest. Call [measureRoom] from build.
   EdgeInsets fitRoom = EdgeInsets.zero;
 
-  void measureRoom(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context), place = PhoneToolbarPlace.of(context);
+  void measureRoom(BuildContext context, ToolbarStand stand) {
+    final safe = MediaQuery.paddingOf(context);
     // Groups' names grow up from their frames.
     final named = document.doc?.nodes.any((n) => StripGeometry.drawn(n, 1) != n.frame) ?? false;
     final strip = named ? StripGeometry.height : 0.0;
-    if (place == null) {
+    if (!stand.isPhone) {
       const bar = 16 + ToolbarMetrics.height + 16;
       fitRoom = safe + EdgeInsets.fromLTRB(48, math.max(48, 16 + strip), 48, bar);
       return;
     }
-    final low = PhoneToolbarPlace.lowInset(context);
-    final rail = place.upright ? 2 * place.sideInset(context) + ToolbarMetrics.height : 16.0;
+    final bar = stand.phoneRoom(context);
     fitRoom = EdgeInsets.fromLTRB(
-      place == PhoneToolbarPlace.left ? rail : 16,
-      safe.top + 32 + strip, // clear of the title
-      place == PhoneToolbarPlace.right ? rail : 16,
-      low + (place.upright ? 0 : ToolbarMetrics.height + 16),
+      math.max(16, bar.left),
+      safe.top + 32 + strip + bar.top, // clear of the title
+      math.max(16, bar.right),
+      PhoneToolbarPlace.lowInset(context) + bar.bottom,
     );
   }
 

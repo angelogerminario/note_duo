@@ -186,7 +186,13 @@ void main() {
         for (final key in [for (final w in tester.widgetList(openers)) w.key!]) {
           final before = _onScreen(tester);
           await tester.tap(find.byKey(key));
-          await tester.pumpAndSettle();
+          if (key == const Key('open-working')) {
+            // Its wheel turns until the work is done.
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 500));
+          } else {
+            await tester.pumpAndSettle();
+          }
           expect(tester.takeException(), isNull, reason: '$key');
           final after = _onScreen(tester);
           expect(after.difference(before), isNotEmpty, reason: '$key opened nothing');

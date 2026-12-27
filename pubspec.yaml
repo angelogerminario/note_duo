@@ -19,6 +19,7 @@ workspace:
   - packages/theme_files
   - packages/caldav
   - packages/terminal_pty
+  - packages/self_update
   - packages/duo_ui
   - third_party/xterm
   - tool/layer_check

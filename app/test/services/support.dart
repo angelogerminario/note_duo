@@ -7,7 +7,7 @@ import 'package:note_duo/services/services.dart';
 import 'package:vault/vault.dart' show withSlashes;
 
 /// App folders under a new temporary folder, deleted after the test. Mock files only: tests
-/// never touch the user's notes.
+/// never open a real vault.
 Future<AppDirectories> tempDirectories() async {
   final root = await Directory.systemTemp.createTemp('note-duo-app-');
   addTearDown(() => _delete(root));
@@ -16,14 +16,15 @@ Future<AppDirectories> tempDirectories() async {
   return dirs;
 }
 
-/// Windows refuses to delete a file that is still being let go: tried again for two seconds.
+/// Tried again for two seconds: Windows refuses to delete a file that is still being let go, and on a busy
+/// computer something the app wrote last may land while its folder is being deleted.
 Future<void> _delete(Directory folder) async {
   for (var left = 40; ; left--) {
     try {
       await folder.delete(recursive: true);
       return;
     } on FileSystemException {
-      if (!Platform.isWindows || left == 0) rethrow;
+      if (left == 0) rethrow;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }
@@ -46,6 +47,15 @@ final class FakeFolderAccess implements FolderAccess {
   /// What the next pick returns; null: the user cancels.
   String? nextPick;
 
+  /// What a pick's bookmark starts with: another one makes a new bookmark for the same folder.
+  String mark = 'bm';
+
+  /// Bookmarks that don't resolve any more, whatever is at their path.
+  final dead = <String>{};
+
+  /// Bookmarks whose folder was moved: where it is now.
+  final moved = <String, String>{};
+
   /// Bookmarks resolve as stale and come back refreshed.
   bool stale = false;
 
@@ -61,13 +71,15 @@ final class FakeFolderAccess implements FolderAccess {
   Future<PickedFolder?> pick() async {
     final path = nextPick;
     if (path == null) return null;
-    return PickedFolder(path: path, name: path.split('/').last, bookmark: 'bm:$path');
+    return PickedFolder(path: path, name: path.split('/').last, bookmark: '$mark:$path');
   }
 
   @override
   Future<FolderGrant> open(String bookmark) async {
-    final path = bookmark.substring(bookmark.indexOf(':') + 1);
-    if (unreachable.contains(path)) throw const FolderUnavailable('The folder can’t be reached.');
+    final path = moved[bookmark] ?? bookmark.substring(bookmark.indexOf(':') + 1);
+    if (dead.contains(bookmark) || unreachable.contains(path)) {
+      throw const FolderUnavailable('The folder can’t be reached.');
+    }
     opened.add(path);
     return FolderGrant(
       path: path,

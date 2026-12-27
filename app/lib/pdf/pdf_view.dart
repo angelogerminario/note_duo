@@ -7,7 +7,7 @@ import 'package:vault/vault.dart';
 
 import '../design/design.dart';
 import '../services/services.dart';
-import '../workspace/workspace.dart' show BoardPlace, PageFind, PageNote;
+import '../workspace/workspace.dart' show BoardPlace, PageFind, PageMenu, PageNote;
 import 'pdf_board.dart';
 import 'pdf_document.dart';
 import 'pdf_document_provider.dart';
@@ -23,6 +23,7 @@ class PdfView extends ConsumerWidget {
     super.key,
     required this.path,
     this.note,
+    this.menu,
     this.reader,
     this.find,
     this.place,
@@ -36,6 +37,9 @@ class PdfView extends ConsumerWidget {
 
   /// The words by the page's name: a phone's page in view.
   final PageNote? note;
+
+  /// The page's additions to a phone's ⋯ menu.
+  final PageMenu? menu;
 
   /// The page shown and asked for, shared with the side panel; with one, a wide view has the
   /// small pages over the desk at its right.
@@ -78,6 +82,7 @@ class PdfView extends ConsumerWidget {
       key: ObjectKey(document),
       document: document,
       note: note,
+      menu: menu,
       reader: reader,
       find: find,
       place: place,

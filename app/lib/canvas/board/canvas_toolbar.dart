@@ -30,7 +30,8 @@ import 'selection_page.dart';
 ///   Main:      Select · Lasso · Pen · Highlighter · Shapes · Eraser · ＋› | Undo · Redo
 ///   ＋:        ‹＋ · Text · Note · Web · Group · Record
 ///
-/// no ⚙: the canvas's settings are in the page's ⋯ (`CanvasToolbarDock` puts them there).
+/// no ⚙: the canvas's settings, Toolbar Position too, are in the page's ⋯ (`CanvasToolbarDock` puts
+/// them there).
 ///
 /// The picked tool is lit; the pen and the highlighter show their color under their icon. The pen
 /// or highlighter picked has a "›": tapped again, its color and width show in a panel on the

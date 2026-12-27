@@ -142,7 +142,7 @@ void main() {
       expect(DevicePreferences(saved.json).get(customColorsPreference), refined);
     });
 
-    test("versions before 1263's keys move to their owners' names; others are kept", () {
+    test("the old names of keys move to their owners' names; others are kept (internal 1263)", () {
       final moved = DevicePreferences.saved({
         'canvasGrid': 'lines',
         'foldedSections': ['files'],

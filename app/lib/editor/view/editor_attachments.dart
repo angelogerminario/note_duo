@@ -2,17 +2,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:vault/vault.dart' show VaultItemKind;
 
-import '../../design/design.dart' show showMessage;
+import '../../design/design.dart' show Notices, showMessage;
 import '../../platform/external_drop.dart';
 import '../../platform/file_dialogs.dart';
 import '../../platform/primary_selection.dart';
-import '../../workspace/library_drag.dart';
+import '../../workspace/workspace.dart';
 import '../document/text_buffer.dart';
 import '../model/editor_doc.dart';
 import '../model/keyboard_rules.dart';
 import '../model/table_input.dart' show tableGuard;
 import '../model/text_sel.dart';
 import 'canvas_picker.dart';
+import 'drop_line.dart';
 import 'editor_actions.dart';
 import 'note_editor.dart';
 
@@ -26,6 +27,10 @@ mixin EditorAttachments on State<NoteEditor> {
   EditorCommands get commands;
   bool get canEdit;
   int? offsetAtGlobal(Offset global);
+  Rect? caretRect(int offset);
+  Rect? blockBounds(int id);
+  void autoScroll(Offset point, VoidCallback onTick);
+  void stopAutoScroll();
   void edited();
   void focus();
 
@@ -98,10 +103,7 @@ mixin EditorAttachments on State<NoteEditor> {
 
   /// `![[target]]` for each of [targets] on its own line at [offset], the caret after them.
   void insertEmbeds(List<String> targets, int offset) {
-    // Not into a grid table's cells (an embed takes its own line): after the table.
-    final table = offset < doc.text.length && doc.gridOf(doc.blockAt(offset)) != null;
-    final embed = embedEdit(doc, document.engine, targets, table ? doc.blockAt(offset).end : offset);
-    final edit = embed == null ? null : tableGuard(doc, embed, across: false);
+    final edit = embedEdit(doc, document.engine, targets, fileLanding(doc, offset).offset);
     if (edit == null || document.apply(edit) == null) return;
     edited();
   }
@@ -122,38 +124,100 @@ mixin EditorAttachments on State<NoteEditor> {
     commands.replaceSelection(doc.withLineEndings(text));
   }
 
-  Widget _dropTarget(Widget child) => ExternalDropRegion(
-    enabled: _canAttach,
-    onDrop: dropped,
-    child: DragTarget<LibraryDrag>(
-      onWillAcceptWithDetails: (d) => _canAttach && d.data.path.kind != VaultItemKind.folder,
-      onAcceptWithDetails: (d) async {
-        final at = offsetAtGlobal(d.offset) ?? doc.text.length;
-        final target = await widget.links!.linkTextOf(d.data.path);
-        if (mounted) insertEmbeds([target], at);
-      },
-      builder: (context, _, _) => child,
+  // MARK: Drops
+
+  /// Where a drag over the note would land, marked by a line.
+  final dropLine = DropLineController();
+
+  String get _place => widget.compact ? 'this card' : 'this note';
+
+  DropHint? _hint(ExternalDrag drag) {
+    if (widget.links == null) return null;
+    if (!document.canEdit) return const DropHint.refused('This vault is read-only');
+    if (!canEdit) return DropHint.refused('Switch to Live to add to $_place');
+    return addHint(drag, _place, text: 'Insert the text');
+  }
+
+  Widget _dropTarget(Widget child) => DropLine(
+    controller: dropLine,
+    child: ExternalDropRegion(
+      hint: _hint,
+      onOver: (drag, global) => _dragOver(global, isText: drag.isText),
+      onLeave: _dragLeft,
+      onDrop: dropped,
+      child: DragTarget<LibraryDrag>(
+        onWillAcceptWithDetails: (d) => _canAttach && d.data.path.kind != VaultItemKind.folder,
+        onMove: (d) => _dragOver(d.offset),
+        onLeave: (_) => _dragLeft(),
+        onAcceptWithDetails: (d) async {
+          _dragLeft();
+          final at = _spot(offsetAtGlobal(d.offset) ?? doc.text.length);
+          final target = await widget.links!.linkTextOf(d.data.path);
+          if (mounted) insertEmbeds([target], at());
+        },
+        builder: (context, _, _) => child,
+      ),
     ),
   );
 
-  /// Another app's [drop] at [global]: its files saved and embedded, else its text inserted.
-  Future<void> dropped(ExternalDrop drop, Offset global) async {
-    final at = offsetAtGlobal(global) ?? doc.text.length;
-    if (!drop.hasFiles) return _droppedText(drop.text, at);
-    final files = await drop.readFiles();
-    if (!mounted) return;
-    // None could be read (gone, a folder): the drop's text, if it has some.
-    if (files.isEmpty) return _droppedText(drop.text, at.clamp(0, doc.text.length));
-    final targets = await widget.links!.attach(files);
-    if (mounted) insertEmbeds(targets, at.clamp(0, doc.text.length));
+  /// Marks where a drop at [global] would land; near the page's edge it scrolls.
+  void _dragOver(Offset global, {bool isText = false}) {
+    if (!_canAttach) return;
+    _markDrop(global, isText: isText);
+    autoScroll(global, () => _markDrop(global, isText: isText));
   }
 
-  void _droppedText(String? dropped, int at) {
-    final text = dropped == null ? null : doc.withLineEndings(dropped);
-    final edit = text == null
-        ? null
-        : tableGuard(doc, DocEdit(at, at, text, TextSel.collapsed(at + text.length)));
+  void _dragLeft() {
+    stopAutoScroll();
+    dropLine.hide();
+  }
+
+  void _markDrop(Offset global, {required bool isText}) {
+    final under = offsetAtGlobal(global) ?? doc.text.length;
+    if (isText) return dropLine.caret(caretRect(under));
+    final landing = fileLanding(doc, under), block = doc.blockAt(under), bounds = blockBounds(block.id);
+    if (bounds == null) return dropLine.hide();
+    final line = landing.offset == block.end ? null : caretRect(landing.offset);
+    dropLine.across(bounds, y: landing.below ? line?.bottom ?? bounds.bottom : line?.top ?? bounds.top);
+  }
+
+  /// [offset] as a place that stays with its line while the note changes: files take a while.
+  int Function() _spot(int offset) {
+    final block = doc.blockAt(offset.clamp(0, doc.text.length)), within = offset - block.start;
+    return () {
+      for (final b in doc.blocks) {
+        if (b.id == block.id) return (b.start + within).clamp(b.start, b.end);
+      }
+      return offset.clamp(0, doc.text.length);
+    };
+  }
+
+  /// Another app's [drop] at [global]: its files saved and embedded (one that can't be shown is a
+  /// link), else its text inserted.
+  Future<void> dropped(ExternalDrop drop, Offset global) async {
+    final links = widget.links!, at = _spot(offsetAtGlobal(global) ?? doc.text.length);
+    final result = await takeDrop(Notices.of(context), drop, place: _place, save: links.attach);
+    if (result.text case final text? when mounted) return _droppedText(text, at());
+    final paragraphs = [
+      for (final path in result.added)
+        '${path.kind == VaultItemKind.other ? '' : '!'}[[${await links.linkTextOf(path)}]]',
+    ];
+    if (!mounted) return;
+    final edit = paragraphsEdit(doc, document.engine, paragraphs, fileLanding(doc, at()).offset);
     if (edit == null || document.apply(edit) == null) return;
     edited();
+  }
+
+  void _droppedText(String dropped, int at) {
+    final text = doc.withLineEndings(dropped);
+    final edit = tableGuard(doc, DocEdit(at, at, text, TextSel.collapsed(at + text.length)));
+    if (edit == null || document.apply(edit) == null) return;
+    edited();
+  }
+
+  @override
+  void dispose() {
+    dropLine.dispose();
+    super.dispose();
   }
 }

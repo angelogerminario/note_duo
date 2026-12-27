@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/services/services.dart';
 import 'package:vault/vault.dart';
 
-import '../../platform/external_drop_test.dart' show pngDrop, sendDrop;
+import '../../platform/external_drop_test.dart' show dragAt, filesDrop, pngDrop, sendDrop;
 import '../../shell/support.dart';
 
 Finder _row(String path) => find.byKey(ValueKey('sidebar-file-$path'));
@@ -149,6 +149,62 @@ void main() {
     await _relisted(tester);
     final added = (await sessionOf(tester).vault.allItems()).map((i) => i.path.value);
     expect(added.where((p) => p.startsWith('Archive/Pasted image ') && p.endsWith('.png')), hasLength(1));
+    await closeApp(tester);
+  });
+
+  testWidgets('beside the rows files go to the vault; a taken name is kept apart, a hostile one stays in', (
+    tester,
+  ) async {
+    await pumpNoteDuo(tester, await hostWith(notes), alphaOpen(), sidebarFirst: true, size: treeWindow);
+    final area = tester.getRect(find.byKey(const Key('library-drop-area')));
+    final empty = area.bottomCenter - const Offset(0, 12);
+    expect(await sendDrop(tester, 'over', dragAt(empty, files: 3)), isTrue);
+    expect(find.text('Add 3 files to the vault'), findsOneWidget);
+    expect(await sendDrop(tester, 'over', dragAt(tester.getCenter(_row('Archive')))), isTrue);
+    expect(find.text('Add to Archive'), findsOneWidget);
+    expect(await sendDrop(tester, 'over', dragAt(empty, text: true)), isFalse);
+    expect(find.text('Only files can go here'), findsOneWidget);
+
+    await sendDrop(
+      tester,
+      'drop',
+      filesDrop(empty, ['Ideas.md', '../../out.md', 'Archive/up.md', '.git', 'Data.zip']),
+    );
+    await _relisted(tester);
+    expect(find.textContaining('Hidden files can’t be added'), findsOneWidget, reason: '.git can’t come in');
+    expect(await _exists(tester, 'Ideas 1.md'), isTrue);
+    expect(await _exists(tester, 'Data.zip'), isTrue);
+    final all = (await sessionOf(tester).vault.allItems()).map((i) => i.path.value);
+    expect(all.where((p) => p.contains('out.md')), isEmpty);
+    expect(all, contains('Archive up.md'), reason: 'a name is one name, never a path');
+    await tester.pump(const Duration(seconds: 6)); // the notice goes
+    await closeApp(tester);
+  });
+
+  testWidgets('a photo that takes long shows it is being added, then where it went', (tester) async {
+    await pumpNoteDuo(tester, await hostWith(notes), alphaOpen(), sidebarFirst: true, size: treeWindow);
+    final at = tester.getCenter(_row('Archive'));
+    await sendDrop(tester, 'drop', {...dragAt(at), 'id': 1});
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Adding 1 file to Archive…'), findsOneWidget);
+    await sendDrop(tester, 'content', {
+      'id': 1,
+      'files': filesDrop(at, ['Cat.png'])['files'],
+    });
+    await _relisted(tester);
+    expect(find.byKey(const Key('drop-working')), findsNothing);
+    expect(find.text('Added Cat.png to Archive'), findsOneWidget);
+    expect(await _exists(tester, 'Archive/Cat.png'), isTrue);
+
+    await sendDrop(tester, 'drop', {...dragAt(at), 'id': 2});
+    await sendDrop(tester, 'content', {
+      'id': 2,
+      'failed': ['Dog.png'],
+    });
+    await _relisted(tester);
+    expect(find.textContaining('Couldn’t add Dog.png'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
     await closeApp(tester);
   });
 

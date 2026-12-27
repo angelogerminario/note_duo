@@ -63,12 +63,13 @@ mixin BoardPaper<T extends StatefulWidget> on State<T>, BoardReveal<T> {
   /// Call from build: the room the header, the home indicator and the keyboard take. When it
   /// changed, the view settles back onto the pages; when the board's size did, it is there in
   /// this very frame, a page as wide as the view still so, the same line at the top.
-  void paperRoom(BuildContext context, Size size) {
+  /// [bar]: what a phone's toolbar takes at the top or a side; a page can be moved clear of it.
+  void paperRoom(BuildContext context, Size size, {EdgeInsets bar = EdgeInsets.zero}) {
     final padding = MediaQuery.paddingOf(context), keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final room = EdgeInsets.fromLTRB(
-      0,
-      padding.top + paperPadding,
-      0,
+      bar.left,
+      padding.top + paperPadding + bar.top,
+      bar.right,
       math.max(keyboard, padding.bottom) + paperPadding,
     );
     if (room == _room && size == _roomFor) return;

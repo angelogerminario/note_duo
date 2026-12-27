@@ -86,7 +86,7 @@ class _PhoneHomeState extends ConsumerState<PhoneHome> {
         frame: (field) => HomeSearchFrame(key: const Key('home-search'), field: field),
         fieldPadding: EdgeInsets.fromLTRB(edge, gap / 2, edge, gap),
         controller: _text,
-        page: page,
+        page: LibraryDropArea(child: page),
       ),
       header: VaultHeader(
         session: session,

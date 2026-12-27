@@ -25,8 +25,8 @@ import 'pdf_tools.dart';
 /// Undo and Redo are a phone's; a wider window has them in the page's top bar.
 /// It comes with Write (`PdfReader.onWrite`) and goes with Done. The picked tool is lit; the pen, the
 /// highlighter and Shapes, tapped again, show their options in the panel beside the bar ([InkPanel]),
-/// the eraser its kinds ([EraserPanel]). Only on the focused side of two. Up a side ([edge]: the folded
-/// Duo's rail, internal 1188, or the edge chosen for canvases) it stands upright.
+/// the eraser its kinds ([EraserPanel]). Only on the focused side of two. Up a side ([edge]: the one
+/// chosen for canvases, or the folded Duo's own) it stands upright.
 class PdfToolbar extends StatefulWidget {
   const PdfToolbar({
     super.key,
@@ -34,6 +34,7 @@ class PdfToolbar extends StatefulWidget {
     required this.tools,
     required this.page,
     this.edge = ToolbarEdge.bottom,
+    this.grip,
   });
 
   final PdfDocument document;
@@ -45,6 +46,9 @@ class PdfToolbar extends StatefulWidget {
 
   /// The edge it stands on: across at the bottom and the top, upright on a side.
   final ToolbarEdge edge;
+
+  /// Wraps the bar (not its panel) in what drags it.
+  final Widget Function(Widget bar)? grip;
 
   /// Its length in a wide window, whatever tool is picked.
   static const length = 7 * 40.0 + 8 + ToolbarDivider.width + 2 * ToolbarMetrics.inset;
@@ -109,7 +113,7 @@ class _PdfToolbarState extends State<PdfToolbar> {
         final shown = MorphPresence(
           key: const ValueKey('bar'),
           visible: active,
-          child: MorphItem(index: 0, alignment: edge.alignment, child: bar),
+          child: MorphItem(index: 0, alignment: edge.alignment, child: widget.grip?.call(bar) ?? bar),
         );
         return Flex(
           direction: across ? Axis.vertical : Axis.horizontal,

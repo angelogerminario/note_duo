@@ -103,7 +103,33 @@ final class IoFileSystem implements FileSystem {
   Future<bool> isLink(String path) async => FileSystemEntity.isLink(await _find(path));
 
   @override
-  Future<void> write(String path, Uint8List bytes, {DateTime? modified}) => _guard(path, () async {
+  Future<void> write(String path, Uint8List bytes, {DateTime? modified}) => _replace(path, (file) async {
+        await file.writeAsBytes(bytes, flush: flush);
+        if (modified != null) await file.setLastModified(modified);
+      });
+
+  /// Writes what is in the file at [source], outside the vault, to [path], a piece at a time. Only
+  /// the content comes: no permissions, no locks, no notes of the system about it.
+  Future<void> copyIn(String source, String path) => _replace(path, (file) async {
+        final from = await (await _outside(source)).open();
+        try {
+          final to = await file.open(mode: FileMode.write);
+          try {
+            final piece = Uint8List(1 << 20);
+            for (int n; (n = await from.readInto(piece)) > 0;) {
+              await to.writeFrom(piece, 0, n);
+            }
+            if (flush) await to.flush();
+          } finally {
+            await to.close();
+          }
+        } finally {
+          await from.close();
+        }
+      });
+
+  /// Has [fill] write a temporary sibling of [path], then puts it in [path]'s place.
+  Future<void> _replace(String path, Future<void> Function(File temp) fill) => _guard(path, () async {
         // A link to a file stays one: what it points at is written.
         var target = await _find(path);
         if (await FileSystemEntity.isLink(target) && await File(target).exists()) {
@@ -114,8 +140,7 @@ final class IoFileSystem implements FileSystem {
             '${_random.nextInt(1 << 32).toRadixString(36)}-${target.substring(slash + 1)}';
         final file = File(temp);
         try {
-          await file.writeAsBytes(bytes, flush: flush);
-          if (modified != null) await file.setLastModified(modified);
+          await fill(file);
           await whileShared(() => file.rename(target));
         } catch (_) {
           if (await file.exists()) await file.delete();
@@ -186,6 +211,18 @@ final class IoFileSystem implements FileSystem {
     }
   }
 }
+
+/// Refuses [source], outside any vault, unless it is a file: a pipe or a device may never end.
+Future<File> _outside(String source) async {
+  if (await FileSystemEntity.type(source) != FileSystemEntityType.file) {
+    throw FsFailure(source, 'it is gone or not a file');
+  }
+  return File(source);
+}
+
+/// All of the file at [source], outside the vault.
+Future<Uint8List> readOutside(String source) =>
+    IoFileSystem._guard(source, () async => (await _outside(source)).readAsBytes());
 
 /// Whether the resolved path [inner] is [outer] or inside it.
 bool _holds(String outer, String inner) {

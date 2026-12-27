@@ -63,11 +63,16 @@ class Notices {
   void say(String message, {IconData? icon, Key? key}) =>
       _show(key: key, icon: icon, message: message, duration: sayFor);
 
+  /// [message] and a turning wheel, until what it returns is called: work that takes a while.
+  VoidCallback working(String message, {Key? key}) =>
+      _show(key: key, icon: null, message: message, duration: null, busy: true);
+
   VoidCallback _show({
     required Key? key,
     required IconData? icon,
     required String message,
-    required Duration duration,
+    required Duration? duration,
+    bool busy = false,
     Widget Function(FToasterEntry entry)? suffix,
   }) {
     if (!_toaster.mounted) return () {};
@@ -80,14 +85,16 @@ class Notices {
           liveRegion: true,
           child: FToast(
             key: key,
-            icon: icon == null ? null : Icon(icon),
+            icon: busy ? const FCircularProgress() : (icon == null ? null : Icon(icon)),
             title: Text(message, maxLines: 3, overflow: TextOverflow.ellipsis),
             suffix: suffix?.call(entry),
           ),
         ),
       ),
     );
-    return entry.dismiss;
+    return () {
+      if (entry.showing) entry.dismiss();
+    };
   }
 
   /// How far above forui's place for it: over a phone's bar and the keyboard.

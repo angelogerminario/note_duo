@@ -1,12 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:webview_all_windows/webview_all_windows.dart' show WindowsWebViewController;
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 import 'package:webview_platform_interface/webview_platform_interface.dart' as desktop;
 
 // webview_flutter on Windows and Linux (internal 1337): it has no web view of its own there, and
 // webview_all's plugins have one behind a copy of its interface. This hands the calls the app
 // makes to them, so its web pages are one code everywhere.
+
+/// WebView2 keeps its data in the app's Application Support folder. By itself it makes a folder beside the
+/// program, inside what an update replaces. At launch on Windows, before the first web page.
+Future<void> placeWebViewData() async {
+  try {
+    final support = await getApplicationSupportDirectory();
+    await WindowsWebViewController.initializeEnvironment(userDataPath: '${support.path}\\WebView2');
+  } on Object {
+    // No WebView2 on this computer, for one: a page says so when it opens.
+  }
+}
 
 /// Puts webview_all's plugin, where this system has one, behind webview_flutter. At launch.
 void installDesktopWebViews() {

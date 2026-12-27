@@ -1,10 +1,9 @@
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
-import 'package:vault/vault.dart' show VaultPath;
+import 'package:vault/vault.dart' show ImportResult, OutsideFile, VaultPath;
 import 'package:vault_index/vault_index.dart' show TagCount;
 
-import '../../platform/pasteboard.dart';
 
 import '../model/editor_link.dart';
 
@@ -55,8 +54,8 @@ abstract interface class LinkHost {
   /// what goes between `![[` and `]]`; empty when there are none to save.
   Future<List<String>> pasteFiles();
 
-  /// Saves [files] dropped from another app like pasted ones; their link texts.
-  Future<List<String>> attach(List<PastedFile> files);
+  /// Saves [files] dropped from another app where pasted ones go; which were, and which not.
+  Future<ImportResult> attach(List<OutsideFile> files);
 
   /// Images the user picks (the photo library, an open panel), saved like pasted ones: their
   /// link texts; empty when cancelled or the vault can't be written.

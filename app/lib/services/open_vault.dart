@@ -174,16 +174,14 @@ class OpenVault extends AsyncNotifier<VaultSession?> {
     await open(await host.createBuiltIn(name, mockNotes: mockNotes, look: look));
   }
 
-  /// Shows the folder picker and opens the folder (a folder already on the list is switched
-  /// to, not added twice). False when the user cancels.
+  /// Shows the folder picker and opens the folder. One already on the list isn't added twice: its vault
+  /// opens, with the new bookmark (the old one may be why it didn't open). False when the user cancels.
   Future<bool> addFolder() async {
     final host = await ref.read(vaultHostProvider.future);
     final picked = await host.pickFolder();
     if (picked == null) return false;
     final list = await ref.read(vaultRegistryProvider.future);
-    final known = list.vaults
-        .where((v) => v.kind == VaultKind.folder && v.path != null && v.path == picked.path)
-        .firstOrNull;
+    final known = await host.pickedAgain(picked, list.vaults);
     await (known == null ? _openAdded(picked) : open(known));
     return true;
   }

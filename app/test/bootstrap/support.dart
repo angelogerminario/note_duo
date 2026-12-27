@@ -41,7 +41,7 @@ final class FakeVaultHost implements VaultHost {
   /// While set, reading a file waits for it.
   Completer<void>? readGate;
 
-  /// Ids whose vault fails to open.
+  /// Ids and bookmarks whose vault fails to open.
   final failing = <String>{};
   final forgotten = <String>[];
   VaultRecord? nextPick;
@@ -62,7 +62,7 @@ final class FakeVaultHost implements VaultHost {
 
   @override
   Future<VaultSession> open(VaultRecord record) async {
-    if (failing.contains(record.id)) {
+    if (failing.contains(record.id) || failing.contains(record.bookmark)) {
       throw VaultUnavailable('The folder “${record.name}” is gone.');
     }
     final fs = RefusingFileSystem(
@@ -126,6 +126,12 @@ final class FakeVaultHost implements VaultHost {
 
   @override
   Future<VaultRecord?> pickFolder() async => nextPick;
+
+  @override
+  Future<VaultRecord?> pickedAgain(VaultRecord picked, Iterable<VaultRecord> vaults) async {
+    final known = vaults.where((v) => v.path != null && v.path == picked.path).firstOrNull;
+    return known?.copyWith(bookmark: picked.bookmark);
+  }
 
   @override
   Future<void> forget(VaultRecord record) async => forgotten.add(record.id);

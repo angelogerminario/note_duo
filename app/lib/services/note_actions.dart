@@ -148,7 +148,21 @@ final class NoteActions {
     return _vault.importFiles(files, folder);
   }
 
-  /// Files from outside the app (a drop) copied into [folder]; the new paths.
+  /// As [saveAttachments], one file at a time: what failed is in the result.
+  Future<ImportResult> attachIncoming(List<OutsideFile> files, {required VaultPath? beside}) async {
+    _checkWritable();
+    final folder = attachmentFolderFor(beside);
+    await _vault.createFolder(folder);
+    return _vault.bringIn(files, folder);
+  }
+
+  /// Files dropped on [folder], copied into it one at a time: what failed is in the result.
+  Future<ImportResult> bringIn(List<OutsideFile> files, VaultPath folder) async {
+    _checkWritable();
+    return _vault.bringIn(files, folder);
+  }
+
+  /// Files from outside the app (picked, scanned) copied into [folder]; the new paths.
   Future<List<VaultPath>> importFiles(List<ImportedFile> files, VaultPath folder) async {
     _checkWritable();
     return _vault.importFiles(files, folder);

@@ -1,7 +1,7 @@
 // The canvas toolbar on any edge: the nearest edge and a docked bar's middle; the ⚙ puts it on a
 // side, upright, its menus and the pen's panel opening inward; dragged, it follows the finger,
 // turns upright near a side, springs onto the nearest edge, and the edge is kept on this device. In
-// a wide window: a phone's bar stays put.
+// a wide window; a phone's: `phone_toolbar_edge_test.dart`.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,8 +13,7 @@ import 'board_bar_test.dart' show openMap;
 
 final _bar = find.byKey(const Key('canvas-toolbar'));
 
-/// A wide window: a phone's bar has a place of its own and no ⚙ (internal 1187,
-/// `phone_toolbar_test.dart`).
+/// A wide window: a phone's bar has no ⚙ and an edge of its own (internal 1976).
 const _wide = Size(900, 1200);
 
 Future<void> _settle(WidgetTester tester) async {

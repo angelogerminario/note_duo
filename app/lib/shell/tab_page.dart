@@ -139,6 +139,7 @@ class _TabPageState extends ConsumerState<TabPage> {
     FileDestination(:final path) => FilePage(
       path: path,
       note: ref.watch(pageNoteProvider(widget.entry.id)),
+      menu: ref.watch(pageMenuProvider(widget.entry.id)),
       reader: ref.watch(pdfReaderProvider(widget.entry.id)),
       find: ref.watch(pageFindProvider(widget.entry.id)),
       place: _view.board,

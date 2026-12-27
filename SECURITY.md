@@ -13,6 +13,7 @@ I most want to hear about these:
 - Notes, keys or tokens going somewhere they shouldn't
 - Encrypted notes you can read without the key
 - A way past the vault lock
+- An update that installs something I didn't sign
 
 Some things you should know before you trust the app with something important:
 

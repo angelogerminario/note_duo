@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:json_canvas/json_canvas.dart';
 
 // New nodes for the toolbar and a double tap (CANVAS.md §2–3), in canvas points: centered
@@ -18,6 +20,23 @@ CanvasNode textCardAt(CanvasPoint center, {String text = ''}) =>
 
 CanvasNode fileCardAt(CanvasPoint center, String path) =>
     CanvasNode(content: FileContent(path), frame: boxAt(center, CanvasMetrics.fileCardSize));
+
+/// The boxes of [count] file cards side by side in rows, the whole centered on [center].
+List<CanvasRect> fileCardBoxes(CanvasPoint center, int count) {
+  const size = CanvasMetrics.fileCardSize, gap = CanvasMetrics.grid * 2;
+  final columns = math.sqrt(count).ceil(), rows = (count / math.max(1, columns)).ceil();
+  double middle(double at, int index, int of, double side) => at + (index - (of - 1) / 2) * (side + gap);
+  return [
+    for (var i = 0; i < count; i++)
+      boxAt(
+        CanvasPoint(
+          middle(center.x, i % columns, columns, size.width),
+          middle(center.y, i ~/ columns, rows, size.height),
+        ),
+        size,
+      ),
+  ];
+}
 
 CanvasNode linkCardAt(CanvasPoint center, String url) =>
     CanvasNode(content: LinkContent(url), frame: boxAt(center, CanvasMetrics.linkCardSize));

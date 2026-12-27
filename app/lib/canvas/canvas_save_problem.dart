@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/design.dart';
 import '../design/save_problem_banner.dart';
 import '../surface/toolbar_edge.dart';
-import 'board/canvas_toolbar_dock.dart';
+import '../surface/toolbar_stand.dart';
 import 'document/canvas_document.dart';
 import 'recording/canvas_recordings.dart';
 
@@ -18,7 +18,7 @@ class CanvasSaveProblem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final edge = CanvasToolbarDock.phoneEdge(context) ?? ref.watch(ToolbarEdge.preference.provider);
+    final edge = ToolbarStand.of(context, ref).edge;
     final top = MediaQuery.paddingOf(context).top + 12;
     final banner = SaveProblemBanner(document: document, what: 'this canvas');
     return ListenableBuilder(

@@ -112,6 +112,9 @@ abstract interface class VaultHost {
   /// The folder picker; null when cancelled. Not opened.
   Future<VaultRecord?> pickFolder();
 
+  /// The one of [vaults] whose folder was [picked] again, with the new bookmark; null when none has it.
+  Future<VaultRecord?> pickedAgain(VaultRecord picked, Iterable<VaultRecord> vaults);
+
   /// Deletes what the app keeps for [record] outside the vault (its index cache). The vault's
   /// files are never touched.
   Future<void> forget(VaultRecord record);

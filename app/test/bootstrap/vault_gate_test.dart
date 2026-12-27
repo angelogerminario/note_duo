@@ -243,6 +243,33 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a folder that can’t be reached opens again once it is picked on the same page', (
+    tester,
+  ) async {
+    const path = '/picked/Notes';
+    const folder = VaultRecord(id: 'f', kind: VaultKind.folder, name: 'Notes', bookmark: 'old', path: path);
+    final host = FakeVaultHost()
+      ..failing.add('old')
+      ..nextPick = const VaultRecord(
+        id: 'g',
+        kind: VaultKind.folder,
+        name: 'Notes',
+        bookmark: 'new',
+        path: path,
+      );
+    final store = MemoryVaultRegistryStore(const VaultList([folder], 'f'));
+    await pumpNoteDuo(tester, host, store);
+    expect(find.byKey(const Key('vault-open-failed')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('vault-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault-kind-folder')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('vault-status')), findsOneWidget);
+    expect(store.list, VaultList([folder.copyWith(bookmark: 'new')], 'f'));
+    expect(host.filesDeleted, isEmpty);
+    await closeApp(tester);
+  });
+
   testWidgets('the App Store build has no developer rows in Settings › About', (tester) async {
     await pumpNoteDuo(
       tester,

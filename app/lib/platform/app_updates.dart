@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'desktop_updates.dart';
+import 'window_chrome.dart';
+
 /// Finds, downloads and installs newer versions of the app (internal 1608). The Mac's runner
-/// answers on `noteduo/updates` with Sparkle (macos/Runner/Updates.swift); what shows is the
-/// app's own, so a Windows runner would answer the same calls.
+/// answers on `noteduo/updates` with Sparkle (macos/Runner/Updates.swift); Windows and Linux update
+/// themselves in Dart ([DesktopAppUpdates], internal 2000). What shows is the app's own.
 ///
 /// - `start` (bool: look by itself once a day): whether this build can update itself.
 /// - `automatic` (bool), `check`, `install` (download what was found), `cancel`, `restart`.
@@ -19,7 +22,7 @@ abstract interface class AppUpdates {
   Future<void> setAutomatic(bool automatic);
   Future<void> check();
 
-  /// Downloads what was found and makes it ready.
+  /// Downloads what was found and makes it ready, or opens its download page ([UpdateReport.byHand]).
   Future<void> install();
   Future<void> cancel();
 
@@ -54,6 +57,7 @@ final class UpdateReport {
     this.size = 0,
     this.received = 0,
     this.checked,
+    this.byHand = false,
     this.error = '',
     this.offline = false,
   });
@@ -99,6 +103,9 @@ final class UpdateReport {
   /// The last look that got an answer.
   final DateTime? checked;
 
+  /// The app can't replace itself where it is installed: the version is downloaded by hand.
+  final bool byHand;
+
   /// What failed, in the system's words (for the log), and whether it was the connection.
   final String error;
   final bool offline;
@@ -107,6 +114,11 @@ final class UpdateReport {
 }
 
 final appUpdatesProvider = Provider<AppUpdates>((ref) {
+  if (defaultTargetPlatform case TargetPlatform.windows || TargetPlatform.linux) {
+    final updates = DesktopAppUpdates(closeWindow: () => ref.read(windowChromeProvider).close());
+    ref.onDispose(updates.dispose);
+    return updates;
+  }
   if (defaultTargetPlatform != TargetPlatform.macOS) return const NoAppUpdates();
   final updates = ChannelAppUpdates();
   ref.onDispose(updates.dispose);

@@ -26,6 +26,12 @@ class UpdateCard extends ConsumerWidget {
     };
     String words(List<String?> parts) => parts.nonNulls.join(' · ');
     final (String title, String detail, Widget? button) = switch (report.stage) {
+      // The size is of the download the app would make itself.
+      UpdateStage.found when report.byHand => (
+        '$next is available',
+        words([have]),
+        _button('update-install', 'Download', updates.install, primary: true),
+      ),
       UpdateStage.found => (
         '$next is available',
         words([have, size]),

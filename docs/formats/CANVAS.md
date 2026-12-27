@@ -41,7 +41,8 @@ the rest of the app, so folding or unfolding an iPhone Duo is just a resize).
   fold into a ＋› page. **On any edge**: dragged by its
   bar it follows the finger, upright near a side (buttons in a column), and springs onto the
   nearest edge when let go; or ⚙ › Toolbar Position › Bottom, Top, Left, Right. The edge is
-  kept on the device (not in the file). On a side, its panel and menus open beside it, toward
+  kept on the device (not in the file); a phone has the choice in ⋯ › Canvas Settings and
+  keeps an edge of its own. On a side, its panel and menus open beside it, toward
   the board; on the top, below it.
 - **Find in page** — the header's 🔍 or ⌘F: a ring
   round each card, group or arrow label holding the text (a note card's note too), the shown

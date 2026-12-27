@@ -167,7 +167,10 @@ final class LocalVaultHost implements VaultHost {
         final grant = await folders.open(record.bookmark!);
         if (!await Directory(grant.path).exists()) {
           await grant.release();
-          throw VaultUnavailable('The folder “${record.name}” can’t be reached any more.');
+          throw VaultUnavailable(
+            'The folder “${record.name}” can’t be reached any more. If it’s still there, open it again with '
+            'Add Vault.',
+          );
         }
         final updated = record.copyWith(
           bookmark: grant.freshBookmark,
@@ -289,6 +292,30 @@ final class LocalVaultHost implements VaultHost {
       bookmark: picked.bookmark,
       path: picked.path,
     );
+  }
+
+  @override
+  Future<VaultRecord?> pickedAgain(VaultRecord picked, Iterable<VaultRecord> vaults) async {
+    final path = picked.path!;
+    for (final v in vaults) {
+      if (v.kind != VaultKind.folder || v.path == null || !await sameFolder(v.path!, path)) continue;
+      // Its folder was moved, and another one is in its old place.
+      final now = await _whereNow(v);
+      if (now != null && !await sameFolder(now, path)) continue;
+      return v.copyWith(bookmark: picked.bookmark, path: path);
+    }
+    return null;
+  }
+
+  /// Where [record]'s bookmark leads; null when it doesn't open any more.
+  Future<String?> _whereNow(VaultRecord record) async {
+    try {
+      final grant = await folders.open(record.bookmark!);
+      await grant.release();
+      return grant.path;
+    } on FolderUnavailable {
+      return null;
+    }
   }
 
   @override

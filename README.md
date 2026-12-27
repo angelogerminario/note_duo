@@ -20,7 +20,6 @@ yet. If you try one, back up your notes first and open an issue to tell me how i
 
 - None of the three can read handwriting.
 - On Android you can't paste pictures or drop files from other apps.
-- Windows has no installer and doesn't update itself.
 - Linux can't play videos or lock a vault, and you only get notifications while the app is open.
 
 ## Building it
@@ -37,7 +36,8 @@ bash scripts/build-app.sh linux
 
 You'll find the app in `app/build/linux/x64/release/bundle`, or `arm64` instead of `x64` on ARM. Run `note_duo` from there, or run
 `install.sh` to get it in your app menu (`install.sh --remove` undoes that). If you'd rather have a `.deb`, run
-`bash scripts/package-linux.sh` after the build and look in `app/build/linux/packages`.
+`bash scripts/package-linux.sh` after the build and look in `app/build/linux/packages`. The `.deb` puts new versions in
+`~/.local/share/note-duo-app`. Delete that folder too if you uninstall it.
 
 On another distro you need the same libraries, they're listed in `app/linux/packages.txt`.
 
@@ -49,7 +49,8 @@ You need Visual Studio 2022 with "Desktop development with C++" and ATL. Run thi
 bash scripts/build-app.sh windows
 ```
 
-The app ends up in `app/build/windows/x64/runner/Release`.
+The app ends up in `app/build/windows/x64/runner/Release`. With [Inno Setup](https://jrsoftware.org/isdl.php)
+installed, `bash scripts/package-windows.sh` makes a setup and a `.zip` of it.
 
 **Android**
 

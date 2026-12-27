@@ -23,19 +23,8 @@ class MoveDropTarget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final canWrite = ref.watch(noteActionsProvider.select((a) => a?.canWrite ?? false));
     final drop = ref.read(libraryDropTargetProvider.notifier);
-    return ExternalDropRegion(
-      enabled: canWrite,
-      onOver: (_) => drop.enter(folder),
-      onLeave: () => drop.leave(folder),
-      onDrop: (d, _) async {
-        drop.leave(folder);
-        if (!d.hasFiles) return;
-        final read = await d.readFiles();
-        if (read.isEmpty || !context.mounted) return;
-        final now = DateTime.now();
-        final files = [for (final f in read) (relativePath: f.fileName(now), bytes: f.bytes)];
-        await runFileAction(context, ref, (a) => a.importFiles(files, folder));
-      },
+    return _FileDrops(
+      folder: folder,
       child: DragTarget<LibraryDrag>(
         onWillAcceptWithDetails: (d) {
           final ok = canWrite && NoteActions.canMoveInto(d.data.path, folder);
@@ -61,4 +50,64 @@ class MoveDropTarget extends ConsumerWidget {
         ),
         child: child,
       );
+}
+
+/// The whole library list: files from another app dropped beside its rows go to the vault's root, the
+/// list framed meanwhile (internal 1981).
+class LibraryDropArea extends ConsumerWidget {
+  const LibraryDropArea({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dropHere = ref.watch(libraryDropTargetProvider.select((t) => t?.isRoot ?? false));
+    return _FileDrops(
+      folder: VaultPath.root,
+      child: DecoratedBox(
+        key: const Key('library-drop-area'),
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: dropHere ? Border.all(color: context.theme.colors.primary, width: 2) : null,
+          borderRadius: BorderRadius.all(context.tokens.corner(8)),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Takes files and folders of other apps into [folder].
+class _FileDrops extends ConsumerWidget {
+  const _FileDrops({required this.folder, required this.child});
+
+  final VaultPath folder;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final actions = ref.watch(noteActionsProvider);
+    final target = ref.read(libraryDropTargetProvider.notifier);
+    return ExternalDropRegion(
+      enabled: actions != null,
+      hint: (drag) => actions!.canWrite
+          ? addHint(drag, placeName(folder), folders: true)
+          : const DropHint.refused('This vault is read-only'),
+      onOver: (_, _) => target.enter(folder),
+      onLeave: () => target.leave(folder),
+      onDrop: (drop, _) async {
+        target.leave(folder);
+        final expanded = ref.read(expandedFoldersProvider.notifier);
+        final result = await takeDrop(
+          Notices.of(context),
+          drop,
+          place: placeName(folder),
+          folders: true,
+          save: (files) => actions!.bringIn(files, folder),
+        );
+        if (result.added.firstOrNull case final first?) expanded.reveal(first);
+      },
+      child: child,
+    );
+  }
 }

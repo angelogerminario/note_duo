@@ -24,7 +24,9 @@ final class PastedFile {
   final bool isImage;
 
   /// Its name in the vault: its own, else Obsidian's `Pasted image 20261124153000.png`.
-  String fileName(DateTime now) {
+  String fileName(DateTime now) => nameFor(name, extension, isImage: isImage, now: now);
+
+  static String nameFor(String? name, String extension, {required bool isImage, required DateTime now}) {
     final own = name?.trim() ?? '';
     if (own.isNotEmpty) return own.contains('.') ? own : '$own.$extension';
     return '${isImage ? 'Pasted image' : 'Pasted file'} ${stamp(now)}.$extension';

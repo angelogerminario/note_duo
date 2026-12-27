@@ -76,6 +76,14 @@ class NoteDuoApp extends ConsumerWidget {
                           child: FTooltipGroup(
                             child: WindowCaptionHost(
                               child: ExternalDropHost(
+                                label: (_, hint, at) => DropLabel.beside(
+                                  at,
+                                  child: DropLabel(hint.label, refused: !hint.accepts),
+                                ),
+                                onTarget: (context) => context.theme.hapticFeedback.selectionClick().ignore(),
+                                onRefused: (context, hint) => Notices.of(
+                                  context,
+                                ).say(hint?.label ?? 'Drop it on a note, a canvas or the file list'),
                                 child: CameraCornerBand(
                                   child: VaultLockLayer(child: overlayRoot(context, child)),
                                 ),

@@ -80,7 +80,11 @@ final class EditEngine {
   /// Inserts `![[path]]` for each of [paths] (a paste or a drop of several files): one
   /// paragraph each, blank lines between, as one edit.
   EditResult insertEmbeds(List<String> paths, int offset, String text) =>
-      templates.insertEmbed([for (final p in paths) '![[$p]]'].join('\n\n'), offset, text);
+      insertParagraphs([for (final p in paths) '![[$p]]'], offset, text);
+
+  /// Inserts [paragraphs] (embeds, links to files that can't be shown) as [insertEmbeds] does.
+  EditResult insertParagraphs(List<String> paragraphs, int offset, String text) =>
+      templates.insertEmbed(paragraphs.join('\n\n'), offset, text);
 
   /// A link to the block at the caret ("Copy link to block"), adding a `^id` if needed.
   blocks.BlockLink? blockLink(

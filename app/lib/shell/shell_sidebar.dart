@@ -236,7 +236,7 @@ class NotesSidebarList extends ConsumerWidget {
       onPointerDown: (_) => reveal.done(),
       onPointerSignal: (_) => reveal.done(),
       onPointerPanZoomStart: (_) => reveal.done(),
-      child: list,
+      child: LibraryDropArea(child: list),
     );
   }
 }

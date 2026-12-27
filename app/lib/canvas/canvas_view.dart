@@ -69,6 +69,10 @@ class CanvasView extends ConsumerWidget {
             menu: menu,
             readNote: (path) async => ref.read(openVaultProvider).value?.vault.readText(path),
             recordings: ref.watch(canvasRecordingsProvider(path)),
+            saveFiles: (files) async => switch (ref.read(noteActionsProvider)) {
+              final actions? => actions.attachIncoming(files, beside: path),
+              null => throw const VaultReadOnly(),
+            },
           ),
           Positioned(
             top: 0,

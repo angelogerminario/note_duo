@@ -89,10 +89,31 @@ DocEdit? _engineEdit(EditorDoc doc, EditEngine engine, EditCommand command, Sour
 }
 
 /// `![[target]]` for each of [targets], on its own line at [offset] (a paste, a drop).
-DocEdit? embedEdit(EditorDoc doc, EditEngine engine, List<String> targets, int offset) {
-  if (targets.isEmpty) return null;
+DocEdit? embedEdit(EditorDoc doc, EditEngine engine, List<String> targets, int offset) =>
+    paragraphsEdit(doc, engine, [for (final t in targets) '![[$t]]'], offset);
+
+/// [paragraphs], each on its own line at [offset]: a drop's embeds and links.
+DocEdit? paragraphsEdit(EditorDoc doc, EditEngine engine, List<String> paragraphs, int offset) {
+  if (paragraphs.isEmpty) return null;
   final at = offset.clamp(0, doc.text.length);
-  return _resultEdit(doc, engine.insertEmbeds(targets, at, doc.text), SourceRange(at, at));
+  return _resultEdit(doc, engine.insertParagraphs(paragraphs, at, doc.text), SourceRange(at, at));
+}
+
+/// Where a file dropped at [offset] goes: the end of the line there (its start, when it is on that),
+/// after a block that can't hold it (a table, code, the properties). `below`: under that line, so
+/// the mark drawn for it goes there (internal 1982).
+({int offset, bool below}) fileLanding(EditorDoc doc, int offset) {
+  final text = doc.text, block = doc.blockAt(offset.clamp(0, text.length));
+  var at = offset.clamp(0, text.length);
+  if (block.kind.isWhole && (at > block.start || block.kind == BlockKind.frontmatter)) {
+    return (offset: block.end, below: true);
+  }
+  final onStart = at == 0 || text.codeUnitAt(at - 1) == 0x0A;
+  if (onStart) return (offset: at, below: block.contentEnd == block.start);
+  while (at < text.length && text.codeUnitAt(at) != 0x0A) {
+    at++;
+  }
+  return (offset: at, below: true);
 }
 
 /// [edits] of the note's text as one edit, the selection kept on its text (moved by what

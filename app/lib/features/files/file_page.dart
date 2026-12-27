@@ -9,7 +9,7 @@ import '../../pdf/pdf_reader.dart';
 import '../../pdf/pdf_view.dart';
 import '../../platform/file_views.dart';
 import '../../surface/desk.dart';
-import '../../workspace/workspace.dart' show BoardPlace, PageFind, PageNote;
+import '../../workspace/workspace.dart' show BoardPlace, PageFind, PageMenu, PageNote;
 import 'audio_page.dart';
 import 'file_actions.dart';
 import 'file_card.dart';
@@ -25,6 +25,7 @@ class FilePage extends ConsumerWidget {
     super.key,
     required this.path,
     this.note,
+    this.menu,
     this.reader,
     this.find,
     this.place,
@@ -39,6 +40,9 @@ class FilePage extends ConsumerWidget {
 
   /// The words by the page's name (a phone's: a PDF's page number, a picture's place in its folder).
   final PageNote? note;
+
+  /// A PDF's additions to a phone's ⋯ menu.
+  final PageMenu? menu;
 
   /// A PDF's: its reader, find in this page, where its tab left it.
   final PdfReader? reader;
@@ -63,6 +67,7 @@ class FilePage extends ConsumerWidget {
         key: ValueKey(path),
         path: path,
         note: note,
+        menu: menu,
         reader: reader,
         find: find,
         place: place,

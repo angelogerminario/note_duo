@@ -39,7 +39,7 @@ Future<void> _tap(WidgetTester t, String key) async {
   }
 }
 
-/// Whether the screen is a phone's: its bar stays at the bottom, its settings in ⋯ (internal 1187).
+/// Whether the screen is a phone's: its bar's settings are in ⋯.
 bool _phone(WidgetTester t) => find.byKey(const Key('phone-more')).evaluate().isNotEmpty;
 
 /// The canvas's settings: the bar's ⚙, or a phone's ⋯ › Canvas Settings.
@@ -90,29 +90,12 @@ void main() {
     await shot(t, 'marker-panel');
   });
 
-  testWidgets('the toolbar on any edge: the ⚙, a side, a drag (a phone’s stays at the bottom)', (t) async {
+  testWidgets('the toolbar on any edge: the ⚙, a side, a drag', (t) async {
     await openMap(t);
     t.view
       ..resetPhysicalSize()
       ..resetDevicePixelRatio();
     await t.pumpAndSettle();
-    if (_phone(t)) {
-      final bar = find.byKey(const Key('canvas-toolbar')), before = t.getRect(bar);
-      final size = t.view.physicalSize / t.view.devicePixelRatio;
-      final drag = await t.startGesture(t.getCenter(find.byKey(const Key('canvas-tool-select'))));
-      for (var i = 1; i <= 10; i++) {
-        await drag.moveTo(Offset(size.width / 2, size.height * 0.5 - i * size.height * 0.035));
-        await t.pump(const Duration(milliseconds: 30));
-      }
-      await drag.up();
-      await t.pumpAndSettle();
-      expect(t.getRect(bar), before, reason: 'a phone’s bar stays at the bottom');
-      await shot(t, 'bar-phone');
-      await _settings(t);
-      expect(find.byKey(const Key('canvas-toolbar-position')), findsNothing);
-      await shot(t, 'bar-phone-settings');
-      return;
-    }
     await _settings(t);
     await _tap(t, 'canvas-toolbar-position');
     await shot(t, 'bar-position-menu');
@@ -129,6 +112,10 @@ void main() {
     await shot(t, 'bar-left-menu');
     await t.tapAt(t.getCenter(find.byKey(const Key('canvas-toolbar'))) + const Offset(200, 0));
     await t.pumpAndSettle();
+    if (find.byKey(const Key('canvas-toolbar-position')).evaluate().isNotEmpty) {
+      await t.tapAt(const Offset(20, 300)); // a phone's submenu closes first
+      await t.pumpAndSettle();
+    }
 
     final size = t.view.physicalSize / t.view.devicePixelRatio;
     final drag = await t.startGesture(t.getCenter(find.byKey(const Key('canvas-tool-select'))));

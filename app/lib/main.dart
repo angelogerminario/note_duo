@@ -14,6 +14,7 @@ import 'shell/mac_menu_bar.dart' show installTabletMenus;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (Platform.isWindows || Platform.isLinux) installDesktopWebViews();
+  if (Platform.isWindows) await placeWebViewData();
   if (Platform.isLinux) leaveComposingKeys();
   registerBundledLicenses(rootBundle);
   // The device's preferences (the theme) are read before the first frame, so a dark choice

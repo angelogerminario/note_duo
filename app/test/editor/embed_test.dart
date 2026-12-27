@@ -1,15 +1,20 @@
 // Embeds in the editor: away from the caret an image shows, a note is a card of its blocks, a
 // PDF a card that opens it, a missing file a dimmed card; the caret's block shows the source,
 // the card under it.
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/design/design.dart';
 import 'package:note_duo/editor/model/editor_link.dart';
+import 'package:note_duo/editor/model/keyboard_rules.dart';
+import 'package:note_duo/editor/model/text_sel.dart';
+import 'package:note_duo/editor/view/drop_line.dart';
 import 'package:note_duo/editor/view/embed_view.dart';
 import 'package:note_duo/editor/view/note_editor.dart';
 
-import '../platform/external_drop_test.dart' show pngDrop, sendDrop;
+import '../platform/external_drop_test.dart' show dragAt, filesDrop, pngDrop, sendDrop;
 import 'support.dart';
 
 const note = 'Top\n\nPic ![[Duo.png|120]]\n\n![[Other]]\n\n![[Sample.pdf]]\n\n![[Gone]]\n';
@@ -98,13 +103,79 @@ void main() {
     (t, h) async {
       await t.pump();
       await sendDrop(t, 'drop', pngDrop(t.getCenter(find.text('One', findRichText: true))));
-      expect(dropping.attached.single.extension, 'png');
-      expect(h.editor.doc.text, 'One\n\n![[Pasted image 20260101000000.png]]\n\nTwo\n');
+      expect(dropping.attached.single.name, endsWith('.png'));
+      expect(h.editor.doc.text, matches(RegExp(r'^One\n\n!\[\[Pasted image \d{14}\.png\]\]\n\nTwo\n$')));
       final start = t.getTopLeft(find.text('One', findRichText: true));
       await sendDrop(t, 'drop', {'x': 1, 'y': start.dy + 1, 'text': 'Hi '});
       expect(h.editor.doc.text, startsWith('Hi One'));
     },
     links: dropping,
+  );
+
+  editorTest(
+    'a drag from another app marks the line it would land on, and says what it does',
+    'One\n\nTwo\n',
+    (t, h) async {
+      await t.pump();
+      final one = t.getRect(find.text('One', findRichText: true));
+      expect(await sendDrop(t, 'over', dragAt(one.center, files: 2)), isTrue);
+      expect(find.text('Add 2 files to this note'), findsOneWidget);
+      final page = t.getRect(find.byType(DropLine));
+      final mark = h.editor.dropLine.mark!.shift(page.topLeft);
+      expect(mark.center.dy, greaterThan(one.center.dy), reason: 'under the line the pointer is on');
+      expect(mark.center.dy, lessThan(t.getRect(find.text('Two', findRichText: true)).center.dy));
+      expect(mark.width, greaterThan(100));
+      await sendDrop(t, 'over', dragAt(one.center, text: true));
+      expect(h.editor.dropLine.mark!.height, greaterThan(mark.height), reason: 'text: a caret');
+      await sendDrop(t, 'exit');
+      expect(h.editor.dropLine.mark, isNull);
+      expect(await sendDrop(t, 'over', dragAt(one.center, files: 0, folders: 1)), isFalse);
+    },
+    links: FakeLinks(),
+  );
+
+  editorTest('several files go in order, one that can’t be shown as a link', 'One\n\nTwo\n', (t, h) async {
+    await t.pump();
+    final at = t.getCenter(find.text('One', findRichText: true));
+    await sendDrop(t, 'drop', filesDrop(at, ['Cat.png', 'Data.zip']));
+    await t.pump();
+    expect(h.editor.doc.text, 'One\n\n![[Cat.png]]\n\n[[Data.zip]]\n\nTwo\n');
+    await t.pump(const Duration(seconds: 6));
+  }, links: FakeLinks());
+
+  final slow = FakeLinks();
+  editorTest('files that take a while land by their line, moved by typing meanwhile', 'One\n\nTwo\n', (
+    t,
+    h,
+  ) async {
+    await t.pump();
+    final saved = Completer<void>();
+    slow.attachWait = saved.future;
+    await sendDrop(t, 'drop', filesDrop(t.getCenter(find.text('Two', findRichText: true)), ['Cat.png']));
+    h.document.apply(const DocEdit(0, 0, 'Zero\n\n', TextSel.collapsed(0)));
+    saved.complete();
+    await t.pump();
+    await t.pump();
+    expect(h.editor.doc.text, startsWith('Zero\n\nOne\n\nTwo\n\n![[Cat.png]]'));
+    await t.pump(const Duration(seconds: 6));
+  }, links: slow);
+
+  final closed = FakeLinks();
+  editorTest(
+    'a note that can’t be changed refuses a drop',
+    'One\n',
+    (t, h) async {
+      await t.pump();
+      final at = t.getCenter(find.text('One', findRichText: true));
+      expect(await sendDrop(t, 'over', dragAt(at)), isFalse);
+      expect(find.text('This vault is read-only'), findsOneWidget);
+      await sendDrop(t, 'drop', pngDrop(at));
+      expect(closed.attached, isEmpty);
+      expect(h.editor.doc.text, 'One\n');
+      await t.pump(const Duration(seconds: 6));
+    },
+    links: closed,
+    readOnly: true,
   );
 
   editorTest('without a link host an embed stays a link', note, (t, h) async {

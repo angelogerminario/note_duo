@@ -10,7 +10,8 @@
 #include <memory>
 
 // `noteduo/drop` (lib/platform/external_drop.dart): files and text dragged in from other apps,
-// with the point they are over: `over` {x, y}, `exit`, `drop` {x, y, files, paths, text?}.
+// with the point they are over: `over` {x, y, files, folders, text?}, answered with whether a drop
+// there is taken, `exit`, `drop` {x, y, files, paths, text?}.
 class DropTarget : public IDropTarget {
  public:
   // Takes the drops of |view|, Flutter's window; null when Windows refuses. Release it after
@@ -45,6 +46,10 @@ class DropTarget : public IDropTarget {
   ULONG references_ = 1;
   // Whether the drag over the window carries something the app takes.
   bool wanted_ = false;
+  // What it carries, for `over`.
+  flutter::EncodableMap carried_;
+  // Dart's last answer for this drag; shared, as an answer may come after the window is gone.
+  std::shared_ptr<bool> taken_ = std::make_shared<bool>(true);
 };
 
 #endif  // RUNNER_DROP_TARGET_H_

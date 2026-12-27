@@ -1,157 +1,134 @@
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:vault/vault.dart' show OutsideFile;
 
 import 'pasteboard.dart';
 
-// Drops from other apps (Files, Photos, Safari, Finder), which Flutter doesn't receive: a
-// native drop view (ios/Runner/ExternalDrop.swift, the Mac's MainFlutterWindow) sends their
-// point and content on `noteduo/drop`, and [ExternalDropHost] hands each to the deepest
-// enabled [ExternalDropRegion] under that point (Flutter's own hit test: what's on top wins).
+export 'external_drop_host.dart';
 
-/// What a drop from another app carries: its files (images, PDFs…), else its text.
+// Drops from other apps (Files, Photos, Safari, Finder), which Flutter doesn't receive: a native
+// drop view (ios/Runner/ExternalDrop.swift, macos/Runner/WindowDrops.swift, linux/ and
+// windows/runner/drop_target) sends them on `noteduo/drop`:
+// - `over` {x, y, files?, folders?, text?}: a drag is there, with how many files and folders it
+//   carries and whether it is text, where the system says so. The answer (a bool) is whether a
+//   drop there would be taken: the pointer shows it.
+// - `exit`: it left, or ended.
+// - `drop` {x, y, files: [{bytes | path, extension, image, name?, temporary?}], paths, text?}. With
+//   an `id` it has `over`'s counts: its files are still on their way and come in `content` {id,
+//   files, paths?, text?, failed?}, `failed` the names of those that didn't.
+// `ExternalDropHost` hands each to the region under its point.
+
+/// What a drag from another app carries, as far as the system says before the drop; a count it
+/// doesn't give is null.
+final class ExternalDrag {
+  const ExternalDrag({this.files, this.folders, this.isText = false});
+
+  factory ExternalDrag.fromChannel(Map<Object?, Object?> m) => ExternalDrag(
+    files: (m['files'] as num?)?.toInt(),
+    folders: (m['folders'] as num?)?.toInt(),
+    isText: m['text'] == true,
+  );
+
+  final int? files;
+  final int? folders;
+
+  /// Only text, or a link.
+  final bool isText;
+
+  bool get onlyFolders => (folders ?? 0) > 0 && files == 0;
+}
+
+/// A drop from another app. Its content may still be on its way (a photo from iCloud).
 final class ExternalDrop {
-  ExternalDrop({List<PastedFile> files = const [], this.text, this.paths = const []})
-    : hasFiles = files.isNotEmpty,
-      _read = (() async => files);
+  ExternalDrop(this.drag, this.content);
 
-  /// A drop's `files` as the native view sends them: a file from the Mac's Finder comes as its
-  /// path, read only when [readFiles] asks (a drop on the terminal only types [paths]).
-  ExternalDrop.fromChannel(List<Map<Object?, Object?>> files, {this.text, this.paths = const []})
-    : hasFiles = files.isNotEmpty,
-      _read = (() async => [for (final f in files) ?await _readOne(f)]);
+  final ExternalDrag drag;
+  final Future<DropContent> content;
+}
 
-  /// Whether the drop carries files (some may turn out unreadable: [readFiles] leaves them out).
-  final bool hasFiles;
+/// What was dropped: files, folders (on a computer), else text.
+final class DropContent {
+  const DropContent({
+    this.files = const [],
+    this.folders = const [],
+    this.paths = const [],
+    this.text,
+    this.failed = const [],
+  });
 
-  final Future<List<PastedFile>> Function() _read;
-  late final Future<List<PastedFile>> _files = _read();
+  factory DropContent.fromChannel(Map<Object?, Object?> m) {
+    List<T> list<T>(String key) => [for (final v in m[key] as List<Object?>? ?? const []) v! as T];
+    final files = [for (final f in list<Map<Object?, Object?>>('files')) DroppedFile._(f)];
+    final paths = list<String>('paths'), own = {for (final f in files) ?f.path};
+    final text = m['text'] as String?;
+    return DropContent(
+      files: files,
+      folders: [
+        for (final p in paths)
+          if (!own.contains(p)) p,
+      ],
+      paths: paths,
+      text: text == null || text.isEmpty ? null : text,
+      failed: list<String>('failed'),
+    );
+  }
 
-  /// The files, read the first time they are asked for: a file from Finder with asynchronous
-  /// reads, so a big one doesn't hold up the UI; one gone or unreadable is left out.
-  Future<List<PastedFile>> readFiles() => _files;
+  final List<DroppedFile> files;
+
+  /// Folders on this computer, by their paths (on iOS only their names).
+  final List<String> folders;
+
+  /// Where the dropped files and folders are on this computer; empty when they come as data
+  /// (a browser's image) or as copies made for the drop (Photos).
+  final List<String> paths;
 
   final String? text;
 
-  /// Where the dropped files and folders are on this computer (a drop from Finder); empty when
-  /// they come as data (Photos, a browser's image, iOS).
-  final List<String> paths;
+  /// The names of files the other app didn't hand over.
+  final List<String> failed;
 
-  static Future<PastedFile?> _readOne(Map<Object?, Object?> f) async {
-    if (f['bytes'] != null) return PastedFile.fromChannel(f);
-    try {
-      return PastedFile.fromChannel({...f, 'bytes': await File(f['path']! as String).readAsBytes()});
-    } on FileSystemException {
-      return null; // gone, or not readable
+  bool get isEmpty => files.isEmpty && folders.isEmpty && failed.isEmpty && text == null;
+
+  /// Deletes the copies the system made for this drop.
+  Future<void> discard() async {
+    for (final file in files) {
+      if (!file.temporary) continue;
+      try {
+        await File(file.path!).delete();
+        await File(file.path!).parent.delete(); // refused while it holds another
+      } on FileSystemException {
+        // already gone
+      }
     }
   }
 }
 
-/// A part of the screen that takes drops from other apps.
-class ExternalDropRegion extends SingleChildRenderObjectWidget {
-  const ExternalDropRegion({
-    super.key,
-    this.enabled = true,
-    required this.onDrop,
-    this.onOver,
-    this.onLeave,
-    super.child,
-  });
+/// One dropped file: its [bytes], or its [path] on this device, read only when it is wanted (a drop
+/// on the terminal only types it).
+final class DroppedFile {
+  DroppedFile._(Map<Object?, Object?> m)
+    : path = m['path'] as String?,
+      bytes = m['bytes'] as Uint8List?,
+      name = m['name'] as String?,
+      extension = m['extension'] as String? ?? 'bin',
+      isImage = m['image'] == true,
+      temporary = m['temporary'] == true && m['path'] != null;
 
-  /// Off: drops pass to the region around it.
-  final bool enabled;
+  final String? path;
+  final Uint8List? bytes;
+  final String? name;
+  final String extension;
+  final bool isImage;
 
-  /// The drop, at its global point (the window's coordinates).
-  final void Function(ExternalDrop drop, Offset global) onDrop;
+  /// A copy made for this drop, deleted once it is used.
+  final bool temporary;
 
-  /// A drag from another app moves over it (to highlight where it would land).
-  final void Function(Offset global)? onOver;
+  String fileName(DateTime now) => PastedFile.nameFor(name, extension, isImage: isImage, now: now);
 
-  /// The drag left it, ended, or dropped.
-  final VoidCallback? onLeave;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderDropRegion(this);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderDropRegion).region = this;
-}
-
-class _RenderDropRegion extends RenderProxyBoxWithHitTestBehavior {
-  _RenderDropRegion(this.region) : super(behavior: HitTestBehavior.translucent);
-
-  ExternalDropRegion region;
-}
-
-/// Listens to `noteduo/drop` for the app (one, at its root).
-class ExternalDropHost extends StatefulWidget {
-  const ExternalDropHost({super.key, required this.child});
-
-  final Widget child;
-
-  static const channel = MethodChannel('noteduo/drop');
-
-  @override
-  State<ExternalDropHost> createState() => _ExternalDropHostState();
-}
-
-class _ExternalDropHostState extends State<ExternalDropHost> {
-  _RenderDropRegion? _over;
-
-  @override
-  void initState() {
-    super.initState();
-    ExternalDropHost.channel.setMethodCallHandler(_handle);
+  OutsideFile incoming(DateTime now) {
+    // A name is one name: no folders in it.
+    final name = fileName(now).replaceAll(RegExp(r'[/\\]'), ' ');
+    return path == null ? OutsideFile.read(name, () async => bytes!) : OutsideFile.at(name, path!);
   }
-
-  @override
-  void dispose() {
-    ExternalDropHost.channel.setMethodCallHandler(null);
-    super.dispose();
-  }
-
-  Future<void> _handle(MethodCall call) async {
-    if (!mounted) return;
-    final args = call.arguments is Map ? call.arguments as Map<Object?, Object?> : const <Object?, Object?>{};
-    final at = Offset((args['x'] as num? ?? 0).toDouble(), (args['y'] as num? ?? 0).toDouble());
-    switch (call.method) {
-      case 'over':
-        _hover(_regionAt(at), at);
-      case 'exit':
-        _hover(null, at);
-      case 'drop':
-        final region = _regionAt(at);
-        _hover(null, at);
-        final files = [
-          for (final f in args['files'] as List<Object?>? ?? const []) f! as Map<Object?, Object?>,
-        ];
-        final paths = [for (final p in args['paths'] as List<Object?>? ?? const []) p! as String];
-        final text = args['text'] as String?;
-        if (files.isEmpty && paths.isEmpty && (text == null || text.isEmpty)) return;
-        region?.region.onDrop(ExternalDrop.fromChannel(files, text: text, paths: paths), at);
-    }
-  }
-
-  _RenderDropRegion? _regionAt(Offset global) {
-    final result = HitTestResult();
-    WidgetsBinding.instance.hitTestInView(result, global, View.of(context).viewId);
-    for (final entry in result.path) {
-      if (entry.target case final _RenderDropRegion r when r.region.enabled) return r;
-    }
-    return null;
-  }
-
-  void _hover(_RenderDropRegion? region, Offset at) {
-    if (_over != region) {
-      if (_over case final old? when old.attached) old.region.onLeave?.call();
-      _over = region;
-    }
-    region?.region.onOver?.call(at);
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

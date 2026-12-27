@@ -5,6 +5,7 @@ library;
 
 export 'destination.dart';
 export 'editor_view_state.dart';
+export 'file_drops.dart';
 export 'found_pop.dart';
 export 'keep_while_in_a_tab.dart';
 export 'library_drag.dart';

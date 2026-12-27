@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show FileSystemException;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -78,7 +79,16 @@ class _TerminalPanelState extends ConsumerState<TerminalPanel> {
   }
 
   Future<void> _drop(VaultTerminal session, ExternalDrop drop) async {
-    if (await session.drop(drop) || !mounted) return;
+    final bool dropped;
+    try {
+      dropped = await session.drop(drop);
+    } on FileSystemException {
+      if (mounted) Notices.of(context).say('Couldn’t save the dropped file');
+      return;
+    } finally {
+      unawaited(drop.content.then((content) => content.discard()));
+    }
+    if (dropped || !mounted) return;
     await showMessage(
       context,
       key: const Key('terminal-drop-refused'),
@@ -114,6 +124,13 @@ class _TerminalPanelState extends ConsumerState<TerminalPanel> {
     final cell = terminalCell(context.text.mono.fontSize ?? 12, MediaQuery.devicePixelRatioOf(context));
     // Files dropped from Finder (or a picture from Photos) type their paths (internal 1228).
     return ExternalDropRegion(
+      hint: (drag) => DropHint(
+        drag.isText
+            ? 'Paste the text'
+            : (drag.files ?? 0) + (drag.folders ?? 0) > 1
+            ? 'Type their paths'
+            : 'Type its path',
+      ),
       onDrop: (drop, _) {
         unawaited(_drop(session, drop));
         _focus.requestFocus();

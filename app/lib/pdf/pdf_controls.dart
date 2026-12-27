@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/design.dart';
 import '../ink/canvas_palette.dart';
 import '../surface/page_counter.dart';
+import '../surface/toolbar_dock.dart';
 import '../surface/toolbar_edge.dart';
+import '../surface/toolbar_stand.dart';
 import '../surface/wide_bottom.dart';
 import '../surface/zoom_steps.dart';
 import '../workspace/workspace.dart' show PageFind;
@@ -20,8 +22,8 @@ import 'pdf_tools.dart';
 
 /// What floats over a PDF. On a phone a row under the page's top: Pages, Find, Share and Write; in a wider
 /// page a bar at the bottom with the page, the zoom and Write (the others are in the page's header).
-/// Written on, the pen's tools: at the bottom of a phone (up the camera's edge on the folded Duo), the row
-/// gone; in a wider page at the edge chosen for canvases, the bar gone. Fills its stack; taps elsewhere go
+/// Written on, the pen's tools at the edge chosen for canvases, the row or the bar gone. On a phone they can
+/// be dragged to another edge ([ToolbarDock]). Fills its stack; taps elsewhere go
 /// through.
 class PdfControls extends ConsumerWidget {
   const PdfControls({
@@ -69,10 +71,11 @@ class PdfControls extends ConsumerWidget {
   /// What the tools take of the view at their edge; nothing at a wide page's bottom, which keeps [barRoom].
   static EdgeInsets toolsRoom(BuildContext context, WidgetRef ref) {
     const bar = ToolbarMetrics.height + _margin;
-    final place = PhoneToolbarPlace.of(context);
-    if (place != null) return EdgeInsets.only(bottom: place.upright ? 0 : bar);
-    return switch (ref.watch(ToolbarEdge.preference.provider)) {
-      ToolbarEdge.bottom => EdgeInsets.zero,
+    final stand = ToolbarStand.of(context, ref);
+    // The Duo's strip is beside the page's words.
+    if (stand.inStrip(stand.edge)) return EdgeInsets.zero;
+    return switch (stand.edge) {
+      ToolbarEdge.bottom => EdgeInsets.only(bottom: stand.isPhone ? bar : 0),
       ToolbarEdge.top => const EdgeInsets.only(top: bar),
       ToolbarEdge.left => const EdgeInsets.only(left: bar),
       ToolbarEdge.right => const EdgeInsets.only(right: bar),
@@ -81,9 +84,9 @@ class PdfControls extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final place = PhoneToolbarPlace.of(context), writing = tools.writing && document.canEdit;
-    if (place != null) return _phone(context, place, writing: writing);
-    final edge = ref.watch(ToolbarEdge.preference.provider);
+    final stand = ToolbarStand.of(context, ref), edge = stand.edge;
+    final writing = tools.writing && document.canEdit;
+    if (stand.isPhone) return _phone(context, ref, stand, writing: writing);
     return LayoutBuilder(
       builder: (context, box) => Stack(
         fit: StackFit.expand,
@@ -101,7 +104,8 @@ class PdfControls extends ConsumerWidget {
     );
   }
 
-  Widget _toolbar(ToolbarEdge edge) => PdfToolbar(document: document, tools: tools, page: page, edge: edge);
+  Widget _toolbar(ToolbarEdge edge, [Widget Function(Widget bar)? grip]) =>
+      PdfToolbar(document: document, tools: tools, page: page, edge: edge, grip: grip);
 
   /// A wide page's bar: the page, the zoom and Write. The pen's tools take its place.
   Widget _reading(BuildContext context, double width, {required bool writing}) {
@@ -163,8 +167,8 @@ class PdfControls extends ConsumerWidget {
     onPress: onWrite,
   );
 
-  Widget _phone(BuildContext context, PhoneToolbarPlace place, {required bool writing}) {
-    final safe = MediaQuery.paddingOf(context), left = place == PhoneToolbarPlace.left;
+  Widget _phone(BuildContext context, WidgetRef ref, ToolbarStand stand, {required bool writing}) {
+    final safe = MediaQuery.paddingOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -179,19 +183,12 @@ class PdfControls extends ConsumerWidget {
           ),
         ),
         if (writing)
-          Positioned(
-            top: safe.top + _gap,
-            bottom: PhoneToolbarPlace.lowInset(context),
-            left: !place.upright ? PhoneBar.margin : (left ? place.sideInset(context) : null),
-            right: !place.upright ? PhoneBar.margin : (left ? null : place.sideInset(context)),
-            child: Align(
-              alignment: !place.upright
-                  ? Alignment.bottomCenter
-                  : (left ? Alignment.bottomLeft : Alignment.bottomRight),
-              child: _toolbar(
-                !place.upright ? ToolbarEdge.bottom : (left ? ToolbarEdge.left : ToolbarEdge.right),
-              ),
-            ),
+          ToolbarDock(
+            stand: stand,
+            insets: (edge) => stand.phoneInsets(context, edge),
+            onEdge: (edge) => stand.keep(ref, edge),
+            onDrag: () => tools.styling = null,
+            builder: (context, edge, grip) => _toolbar(edge, grip),
           ),
       ],
     );

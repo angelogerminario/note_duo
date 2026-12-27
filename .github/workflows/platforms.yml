@@ -1,6 +1,6 @@
 # Windows and Linux (internal 1341): the app's build, every package's tests and the app's on each, beside
 # checks.yml's macOS ones. The builds are kept a week, to try on a machine of each kind: Windows,
-# unpack and start `note_duo`; Linux, a .deb and a .tar.gz.
+# a setup and a .zip; Linux, a .deb and a .tar.gz.
 name: platforms
 
 # By hand, or when what only these systems build changes: their runners, the platform code, the
@@ -15,9 +15,12 @@ on:
       - packages/**
       - pubspec.lock
       - scripts/build-app.sh
+      - scripts/check-package.sh
       - scripts/lib.sh
+      - scripts/finish-bundle.sh
       - scripts/package-linux.sh
       - scripts/package-tests.sh
+      - scripts/package-windows.sh
       - .github/workflows/platforms.yml
   pull_request:
     paths:
@@ -28,9 +31,12 @@ on:
       - packages/**
       - pubspec.lock
       - scripts/build-app.sh
+      - scripts/check-package.sh
       - scripts/lib.sh
+      - scripts/finish-bundle.sh
       - scripts/package-linux.sh
       - scripts/package-tests.sh
+      - scripts/package-windows.sh
       - .github/workflows/platforms.yml
   workflow_dispatch:
 
@@ -56,7 +62,7 @@ jobs:
         # The .deb runs on the building system's libraries or newer: Ubuntu 24.04, not the latest.
         include:
           - { os: ubuntu-24.04, system: linux, bundle: app/build/linux/packages }
-          - { os: windows-2022, system: windows, bundle: app/build/windows/x64/runner/Release }
+          - { os: windows-2022, system: windows, bundle: app/build/windows/packages }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -78,14 +84,17 @@ jobs:
       # The app first: a test that only fails there shouldn't hide whether it builds.
       - run: bash scripts/build-app.sh ${{ matrix.system }}
       # Packed: an upload drops the bit that lets a program start.
-      - if: matrix.system == 'linux'
-        run: bash scripts/package-linux.sh
+      - run: bash scripts/package-${{ matrix.system }}.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: note-duo-${{ matrix.system }}
           path: ${{ matrix.bundle }}
           if-no-files-found: error
           retention-days: 7
+      # Installed as a person would, and started.
+      - if: matrix.system == 'linux'
+        run: sudo apt-get install -y xvfb dbus-x11
+      - run: bash scripts/check-package.sh
       # Each kind of test even when the other fails: one run says all that is wrong.
       - if: ${{ !cancelled() }}
         run: bash scripts/package-tests.sh

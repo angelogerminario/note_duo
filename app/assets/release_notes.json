@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.8",
+    "date": "2026-12-27",
+    "lines": [
+      "You can drag files from other apps into notes, canvases and the file list. You see where they will land.",
+      "On a computer you can also drop whole folders into the file list.",
+      "On a phone you can move the drawing toolbar to any edge.",
+      "Fixed a vault not opening after you picked its folder again.",
+      "Fixed the same folder being in the vault list twice."
+    ]
+  },
+  {
     "version": "0.1.7",
     "date": "2026-12-27",
     "lines": [

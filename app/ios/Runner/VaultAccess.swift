@@ -94,7 +94,10 @@ final class VaultAccess: NSObject, UIDocumentPickerDelegate {
       }
       return reply
     } catch {
-      return FlutterError(code: "unavailable", message: "The folder can't be reached any more.", details: "\(error)")
+      return FlutterError(
+        code: "unavailable",
+        message: "The folder can't be reached any more. If it's still there, open it again with Add Vault.",
+        details: "\(error)")
     }
   }
 

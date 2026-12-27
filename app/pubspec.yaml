@@ -1,7 +1,7 @@
 name: note_duo
 description: "Note Duo — Flutter app (iOS, iPadOS, macOS, Android, Windows, Linux)."
 publish_to: none
-version: 0.1.7+1  # build number is stamped at build time (scripts/build-app.sh)
+version: 0.1.8+1  # build number is stamped at build time (scripts/build-app.sh)
 resolution: workspace
 
 environment:
@@ -24,6 +24,8 @@ dependencies:
   # The components and theme engine on forui (packages/duo_ui): the app reaches forui only through it.
   duo_ui: any
   terminal_pty: any
+  # The updates of the Windows and Linux apps (internal 2000), behind platform/app_updates.dart.
+  self_update: any
   sync: any
   vault: any
   vault_index: any
@@ -100,6 +102,8 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # Signs the feeds of the updates' tests with keys made there.
+  cryptography: any
 
 flutter:
   config:

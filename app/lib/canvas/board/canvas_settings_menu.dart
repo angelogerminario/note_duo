@@ -6,6 +6,7 @@ import 'package:json_canvas/json_canvas.dart';
 
 import '../../design/design.dart';
 import '../../surface/toolbar_edge.dart';
+import '../../surface/toolbar_position_menu.dart';
 import 'board_actions.dart';
 import 'dot_grid.dart';
 import 'pdf_paper_menu.dart';
@@ -176,31 +177,7 @@ List<FItemGroupMixin> canvasSettingsMenu(
           ),
         ],
       ),
-    // A phone's bar has a place of its own (internal 1187).
-    if (onEdge != null)
-      FItemGroup(
-        children: [
-          MenuSubmenu(
-            key: const Key('canvas-toolbar-position'),
-            title: 'Toolbar Position',
-            icon: edge.icon,
-            submenu: [
-              FItemGroup(
-                children: [
-                  for (final e in ToolbarEdge.values)
-                    pick(
-                      'canvas-toolbar-${e.name}',
-                      e.label,
-                      e.icon,
-                      checked: e == edge,
-                      run: () => onEdge(e),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
+    if (onEdge != null) toolbarPositionMenu(edge: edge, onEdge: onEdge),
     if (paper != null && canEdit)
       FItemGroup(
         children: [

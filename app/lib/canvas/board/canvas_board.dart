@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:json_canvas/json_canvas.dart';
 import 'package:vault/vault.dart';
 
@@ -11,6 +12,7 @@ import '../../ink/ink_measure.dart';
 import '../../surface/board_place.dart';
 import '../../surface/board_viewport.dart';
 import '../../surface/board_wheel.dart';
+import '../../surface/toolbar_stand.dart';
 import '../../workspace/workspace.dart' show BoardPlace, PageFind, PageMenu;
 import '../cards/web_page.dart';
 import '../document/canvas_document.dart';
@@ -19,6 +21,7 @@ import '../recording/canvas_recordings.dart';
 import '../recording/recording_bar.dart';
 import 'board_actions.dart';
 import 'board_corner.dart';
+import 'board_drops.dart';
 import 'board_editing.dart';
 import 'board_find.dart';
 import 'board_ink.dart';
@@ -50,7 +53,7 @@ import 'selection_painter.dart';
 /// ⌘+ ⌘− ⌘0 zoom, esc ends editing, then selects none, then picks Select. While a card's text or
 /// an arrow's label is edited the keys are its own. With a drawing tool, `InkInput` takes the
 /// pointers (the Pencil, palms, fingers) and `BoardInput` only the wheel.
-class CanvasBoard extends StatefulWidget {
+class CanvasBoard extends ConsumerStatefulWidget {
   const CanvasBoard({
     super.key,
     required this.document,
@@ -65,6 +68,7 @@ class CanvasBoard extends StatefulWidget {
     this.readNote,
     this.recordings,
     this.menu,
+    this.saveFiles,
   });
 
   final CanvasDocument document;
@@ -100,11 +104,14 @@ class CanvasBoard extends StatefulWidget {
   /// The page's additions to a phone's ⋯ menu (`pageMenuProvider`): the canvas's settings.
   final PageMenu? menu;
 
+  /// Saves files dropped from another app where the canvas's attachments go.
+  final Future<ImportResult> Function(List<OutsideFile> files)? saveFiles;
+
   @override
-  State<CanvasBoard> createState() => CanvasBoardState();
+  ConsumerState<CanvasBoard> createState() => CanvasBoardState();
 }
 
-class CanvasBoardState extends State<CanvasBoard>
+class CanvasBoardState extends ConsumerState<CanvasBoard>
     with
         TickerProviderStateMixin,
         BoardActions,
@@ -114,7 +121,8 @@ class CanvasBoardState extends State<CanvasBoard>
         BoardViews,
         BoardPaper,
         BoardFind,
-        BoardEditing {
+        BoardEditing,
+        BoardDrops {
   @override
   final viewport = BoardViewport();
   @override
@@ -156,6 +164,8 @@ class CanvasBoardState extends State<CanvasBoard>
   CanvasRecordings? get recordings => widget.recordings;
   @override
   PageMenu? get pageMenu => widget.menu;
+  @override
+  Future<ImportResult> Function(List<OutsideFile> files)? get saveFiles => widget.saveFiles;
 
   @override
   void initState() {
@@ -232,7 +242,8 @@ class CanvasBoardState extends State<CanvasBoard>
   Widget build(BuildContext context) {
     arrowLabelStyle = DefaultTextStyle.of(context).style.merge(context.text.sm);
     arrowLabelDirection = Directionality.of(context);
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom, stand = ToolbarStand.of(context, ref);
+    final bar = stand.isPhone ? stand.phoneRoom(context) : EdgeInsets.zero;
     if (board.editing != null && keyboard > _keyboard) {
       WidgetsBinding.instance.addPostFrameCallback((_) => revealPage());
     }
@@ -247,8 +258,8 @@ class CanvasBoardState extends State<CanvasBoard>
           child: LayoutBuilder(
             builder: (context, constraints) {
               final size = _size = constraints.biggest;
-              paperRoom(context, size);
-              measureRoom(context);
+              paperRoom(context, size, bar: bar);
+              measureRoom(context, stand);
               _place(size);
               return Stack(
                 fit: StackFit.expand,
@@ -257,7 +268,7 @@ class CanvasBoardState extends State<CanvasBoard>
                   PaperScope(
                     changes: document,
                     doc: () => document.doc,
-                    builder: (context, look) => _layers(context, size, look),
+                    builder: (context, look) => dropArea(_layers(context, size, look)),
                   ),
                   if (widget.recordings case final recordings?)
                     Positioned.fill(child: RecordingBar(recordings: recordings)),
@@ -270,6 +281,7 @@ class CanvasBoardState extends State<CanvasBoard>
                       onWhole: commands.zoomToFit,
                       onSpot: showSpot,
                       onZoom: commands.zoomBy,
+                      recordings: widget.recordings,
                     ),
                   ),
                   Positioned.fill(child: CanvasToolbarDock(actions: this)),

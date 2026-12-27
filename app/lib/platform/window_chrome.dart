@@ -17,7 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// - `doubleClick`: what the system does for a double click on a title bar (zoom, minimize,
 ///   nothing: the user's setting).
 /// - `dark` (bool): how a title bar the window keeps looks, as the app does (Windows').
-/// - `minimize`, `maximize` (and back), `close`: the app's own window buttons.
+/// - `minimize`, `maximize` (and back), `close`: the app's own window buttons. Windows has only `close`.
 /// - From the runner: `fullScreen` (bool), when the window enters or leaves full screen.
 abstract interface class WindowChrome {
   /// Whether this platform's runner can fold its title bar into the app's (desktop only).

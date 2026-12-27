@@ -31,6 +31,7 @@
 		6C2B00022F00000100000002 /* VaultAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B00022F00000100000001 /* VaultAccess.swift */; };
 		6C2B00042F00000100000002 /* Pasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B00042F00000100000001 /* Pasteboard.swift */; };
 		6C2B00052F00000100000002 /* WindowChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B00052F00000100000001 /* WindowChrome.swift */; };
+		6C2B000D2F00000100000002 /* WindowDrops.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B000D2F00000100000001 /* WindowDrops.swift */; };
 		6C2B00F12F00000100000002 /* Updates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B00F12F00000100000001 /* Updates.swift */; };
 		6C2B00F12F00000100000005 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 6C2B00F12F00000100000004 /* Sparkle */; };
 		6C2B00402F00000100000002 /* Handwriting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2B00402F00000100000001 /* Handwriting.swift */; };
@@ -83,6 +84,7 @@
 		6C2B00022F00000100000001 /* VaultAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultAccess.swift; sourceTree = "<group>"; };
 		6C2B00042F00000100000001 /* Pasteboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pasteboard.swift; sourceTree = "<group>"; };
 		6C2B00052F00000100000001 /* WindowChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowChrome.swift; sourceTree = "<group>"; };
+		6C2B000D2F00000100000001 /* WindowDrops.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDrops.swift; sourceTree = "<group>"; };
 		6C2B00F12F00000100000001 /* Updates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updates.swift; sourceTree = "<group>"; };
 		6C2B00402F00000100000001 /* Handwriting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Handwriting.swift; sourceTree = "<group>"; };
 		6C2B00502F00000100000001 /* DeviceCalendars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCalendars.swift; sourceTree = "<group>"; };
@@ -188,6 +190,7 @@
 				6C2B00022F00000100000001 /* VaultAccess.swift */,
 				6C2B00042F00000100000001 /* Pasteboard.swift */,
 				6C2B00052F00000100000001 /* WindowChrome.swift */,
+				6C2B000D2F00000100000001 /* WindowDrops.swift */,
 				6C2B00F12F00000100000001 /* Updates.swift */,
 				6C2B00402F00000100000001 /* Handwriting.swift */,
 				6C2B00502F00000100000001 /* DeviceCalendars.swift */,
@@ -384,6 +387,7 @@
 				6C2B00022F00000100000002 /* VaultAccess.swift in Sources */,
 				6C2B00042F00000100000002 /* Pasteboard.swift in Sources */,
 				6C2B00052F00000100000002 /* WindowChrome.swift in Sources */,
+				6C2B000D2F00000100000002 /* WindowDrops.swift in Sources */,
 				6C2B00F12F00000100000002 /* Updates.swift in Sources */,
 				6C2B00402F00000100000002 /* Handwriting.swift in Sources */,
 				6C2B00502F00000100000002 /* DeviceCalendars.swift in Sources */,

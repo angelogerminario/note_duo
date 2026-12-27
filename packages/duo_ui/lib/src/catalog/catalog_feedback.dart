@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+import '../drop_label.dart';
 import '../empty_page.dart';
 import '../icon_badge.dart';
 import '../matched_text.dart';
@@ -43,6 +44,18 @@ final catalogFeedback = <CatalogPart>[
       const CatalogState('Nothing yet', FDeterminateProgress(value: 0)),
       const CatalogState('More than half', FDeterminateProgress(value: 0.6)),
       const CatalogState('Done', FDeterminateProgress(value: 1)),
+    ]),
+  ),
+  CatalogPart(
+    id: 'drop-label',
+    title: 'Beside a drag from another app',
+    shows: const {DropLabel},
+    builder: (_) => const CatalogColumn([
+      CatalogStates([
+        DropLabel('Add to Travel'),
+        DropLabel('Add 3 files to the vault'),
+        DropLabel('This vault is read-only', refused: true),
+      ]),
     ]),
   ),
   CatalogPart(

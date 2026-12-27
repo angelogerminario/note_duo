@@ -60,6 +60,9 @@ void OnWindowCall(HWND window, const Call& call, Result result) {
     const bool* dark = std::get_if<bool>(call.arguments());
     Win32Window::SetDark(window, dark != nullptr && *dark);
     result->Success();
+  } else if (call.method_name() == "close") {
+    ::PostMessageW(window, WM_CLOSE, 0, 0);  // as its own button does: the notes are written first
+    result->Success();
   } else if (call.method_name() == "layout") {
     result->Success();  // nothing: the window keeps its title bar
   } else {

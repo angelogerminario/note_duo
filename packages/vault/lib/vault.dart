@@ -9,7 +9,7 @@ export 'src/file_names.dart';
 export 'src/file_system.dart';
 export 'src/folder_look.dart';
 export 'src/io_errors.dart' show isSharedError, whileShared, whileSharedSync;
-export 'src/io_file_system.dart';
+export 'src/io_file_system.dart' show IoFileSystem;
 export 'src/memory_file_system.dart';
 export 'src/read_only_file_system.dart';
 export 'src/snapshot.dart' show FileStamp, Snapshot, diffSnapshots;

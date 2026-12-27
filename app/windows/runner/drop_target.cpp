@@ -1,5 +1,6 @@
 #include "drop_target.h"
 
+#include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
 #include <flutter_windows.h>
 #include <shellapi.h>
@@ -36,6 +37,17 @@ std::vector<std::wstring> FilesIn(IDataObject* data) {
   std::vector<std::wstring> paths = PathsIn(static_cast<HDROP>(medium.hGlobal));
   ::ReleaseStgMedium(&medium);
   return paths;
+}
+
+// How many of |paths| are files and how many folders.
+EncodableMap Counts(const std::vector<std::wstring>& paths) {
+  int folders = 0;
+  for (const std::wstring& path : paths) {
+    const DWORD attributes = ::GetFileAttributesW(path.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) ++folders;
+  }
+  return {{EncodableValue("files"), EncodableValue(static_cast<int>(paths.size()) - folders)},
+          {EncodableValue("folders"), EncodableValue(folders)}};
 }
 
 std::string TextIn(IDataObject* data) {
@@ -103,13 +115,25 @@ void DropTarget::Send(const char* method, EncodableMap arguments) {
 }
 
 HRESULT DropTarget::DragEnter(IDataObject* data, DWORD keys, POINTL point, DWORD* effect) {
-  wanted_ = Offers(data, CF_HDROP) || Offers(data, CF_UNICODETEXT);
+  const bool files = Offers(data, CF_HDROP);
+  wanted_ = files || Offers(data, CF_UNICODETEXT);
+  taken_ = std::make_shared<bool>(true);
+  carried_ = files ? Counts(FilesIn(data)) : EncodableMap{{EncodableValue("text"), EncodableValue(true)}};
   return DragOver(keys, point, effect);
 }
 
 HRESULT DropTarget::DragOver(DWORD, POINTL point, DWORD* effect) {
-  *effect = Taken(wanted_, *effect);
-  if (wanted_) Send("over", PointIn(point));
+  if (wanted_ && channel_) {
+    EncodableMap over = PointIn(point);
+    over.insert(carried_.begin(), carried_.end());
+    channel_->InvokeMethod("over", std::make_unique<EncodableValue>(std::move(over)),
+                           std::make_unique<flutter::MethodResultFunctions<EncodableValue>>(
+                               [taken = taken_](const EncodableValue* answer) {
+                                 if (answer && std::holds_alternative<bool>(*answer)) *taken = std::get<bool>(*answer);
+                               },
+                               nullptr, nullptr));
+  }
+  *effect = Taken(wanted_ && *taken_, *effect);
   return S_OK;
 }
 

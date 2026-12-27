@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
 import '../../surface/toolbar_edge.dart';
-import '../board/canvas_toolbar_dock.dart';
+import '../../surface/toolbar_stand.dart';
 import 'canvas_recordings.dart';
 
 /// The recordings' bar, a pill on the board's edge across from the toolbar: while recording, a
@@ -18,8 +18,7 @@ class RecordingBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A phone's toolbar has a place of its own (the bottom, or the Duo's edge).
-    final edge = CanvasToolbarDock.phoneEdge(context) ?? ref.watch(ToolbarEdge.preference.provider);
+    final edge = ToolbarStand.of(context, ref).edge;
     final top = edge != ToolbarEdge.top, safe = MediaQuery.paddingOf(context);
     return Align(
       alignment: top ? Alignment.topCenter : Alignment.bottomCenter,

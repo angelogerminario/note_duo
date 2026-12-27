@@ -18,7 +18,9 @@ import '../surface/board_place.dart';
 import '../surface/board_wheel.dart';
 import '../surface/desk.dart';
 import '../surface/paper_limits.dart' show paperEdge, paperPadding;
-import '../workspace/workspace.dart' show BoardPlace, FoundPop, PageFind, PageNote;
+import '../surface/toolbar_position_menu.dart';
+import '../surface/toolbar_stand.dart';
+import '../workspace/workspace.dart' show BoardPlace, FoundPop, PageFind, PageMenu, PageNote;
 import 'pdf_controls.dart';
 import 'pdf_document.dart';
 import 'pdf_encryption_question.dart';
@@ -40,6 +42,7 @@ class PdfBoard extends ConsumerStatefulWidget {
     super.key,
     required this.document,
     this.note,
+    this.menu,
     this.reader,
     this.find,
     this.place,
@@ -52,6 +55,9 @@ class PdfBoard extends ConsumerStatefulWidget {
 
   final PdfDocument document;
   final PageNote? note;
+
+  /// The page's additions to a phone's ⋯: where the pen's tools stand.
+  final PageMenu? menu;
   final PdfReader? reader;
   final PageFind? find;
   final BoardPlace? place;
@@ -216,6 +222,7 @@ class _PdfBoardState extends ConsumerState<PdfBoard> with TickerProviderStateMix
   @override
   void dispose() {
     widget.note?.clear(this);
+    widget.menu?.clear(this);
     widget.reader?.removeListener(_asked);
     _reporter?.dispose();
     _found.dispose();
@@ -295,6 +302,13 @@ class _PdfBoardState extends ConsumerState<PdfBoard> with TickerProviderStateMix
     final padding = MediaQuery.paddingOf(context);
     final editable = document.canEdit;
     _toolsRoom = PdfControls.toolsRoom(context, ref);
+    final stand = ToolbarStand.of(context, ref);
+    if (stand.isPhone && editable) {
+      final item = toolbarPositionMenu(edge: stand.edge, onEdge: (edge) => stand.keep(ref, edge));
+      widget.menu?.set(this, (_) => [item]);
+    } else {
+      widget.menu?.clear(this);
+    }
     _stripRoom = PdfStrip.roomOf(context);
     return BrightnessTheme(
       brightness: Brightness.light,
@@ -344,7 +358,7 @@ class _PdfBoardState extends ConsumerState<PdfBoard> with TickerProviderStateMix
                             ),
                           ),
                           Positioned(
-                            top: padding.top + 12,
+                            top: padding.top + 12 + (tools.writing ? _toolsRoom.top : 0),
                             left: 12,
                             right: 12,
                             child: _appThemed(outer, SaveProblemBanner(document: document, what: 'the ink')),

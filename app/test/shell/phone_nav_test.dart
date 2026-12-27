@@ -481,7 +481,7 @@ void main() {
     await tester.tap(_key('canvas-settings'));
     await tester.pumpAndSettle();
     expect(_key('canvas-background'), findsOneWidget, reason: 'the canvas’s settings');
-    expect(_key('canvas-toolbar-position'), findsNothing, reason: 'a phone’s bar stays put');
+    expect(_key('canvas-toolbar-position'), findsOneWidget, reason: 'the bar’s place too');
     await closeApp(tester);
   });
 

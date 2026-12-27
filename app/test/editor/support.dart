@@ -14,7 +14,6 @@ import 'package:note_duo/editor/model/editor_link.dart';
 import 'package:note_duo/editor/model/text_sel.dart';
 import 'package:note_duo/editor/view/link_host.dart';
 import 'package:note_duo/editor/view/note_editor.dart';
-import 'package:note_duo/platform/pasteboard.dart';
 import 'package:vault/vault.dart';
 
 /// A note's editor on a vault in memory, in the app's theme.
@@ -168,13 +167,17 @@ base class FakeLinks implements LinkHost {
   Future<List<String>> pasteFiles() async => pasted;
 
   /// What [attach] got: files dropped from another app.
-  final attached = <PastedFile>[];
+  final attached = <OutsideFile>[];
 
   @override
-  Future<List<String>> attach(List<PastedFile> files) async {
+  Future<ImportResult> attach(List<OutsideFile> files) async {
     attached.addAll(files);
-    return [for (final f in files) f.fileName(DateTime(2026))];
+    await attachWait;
+    return (added: [for (final f in files) VaultPath(f.name)], failed: const <String>[], error: null, skipped: 0);
   }
+
+  /// How long saving takes.
+  Future<void>? attachWait;
 
   /// What [pickImages] picks, as link texts; how many times it was asked.
   List<String> picked = const [];

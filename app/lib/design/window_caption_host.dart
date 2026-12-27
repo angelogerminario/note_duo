@@ -28,6 +28,10 @@ class WindowCaptionHost extends ConsumerStatefulWidget {
 class _WindowCaptionHostState extends ConsumerState<WindowCaptionHost> {
   StreamSubscription<bool>? _fullScreen;
   bool _isFullScreen = false;
+
+  /// The app under it moves as the band comes and goes (at the start, in full screen) and isn't
+  /// built anew (internal 1979).
+  final _app = GlobalKey();
   ({double height, double centerY})? _asked;
   WindowButtons? _buttons;
 
@@ -67,13 +71,14 @@ class _WindowCaptionHostState extends ConsumerState<WindowCaptionHost> {
   @override
   Widget build(BuildContext context) {
     final chrome = ref.watch(windowChromeProvider);
-    if (!chrome.supported) return widget.child;
+    final app = KeyedSubtree(key: _app, child: widget.child);
+    if (!chrome.supported) return app;
     final band = WindowCaption.bandOf(context);
     if (band != _asked) _layOut(chrome, band);
     final dark = context.theme.colors.brightness == Brightness.dark;
     if (_keepsBar && dark != _dark) unawaited(chrome.dark(_dark = dark));
     final buttons = _buttons;
-    if (buttons == null || _isFullScreen) return WindowCaptionScope(caption: null, child: widget.child);
+    if (buttons == null || _isFullScreen) return WindowCaptionScope(caption: null, child: app);
 
     // The runner places its own buttons (the Mac's) and says where; otherwise the app draws them.
     final native = buttons.end;
@@ -100,7 +105,7 @@ class _WindowCaptionHostState extends ConsumerState<WindowCaptionHost> {
                 padding: media.padding.copyWith(top: top),
                 viewPadding: media.viewPadding.copyWith(top: math.max(media.viewPadding.top, top)),
               ),
-              child: widget.child,
+              child: app,
             ),
             if (native == null)
               Positioned(

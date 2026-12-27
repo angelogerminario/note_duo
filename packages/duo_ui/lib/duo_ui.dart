@@ -100,6 +100,7 @@ export 'src/command_dialog.dart';
 export 'src/command_search.dart' show CommandSearch, nothingFound;
 export 'src/delete_button.dart';
 export 'src/drag_menu.dart';
+export 'src/drop_label.dart';
 export 'src/empty_page.dart';
 export 'src/floating_bars.dart';
 export 'src/floating_capsule.dart';

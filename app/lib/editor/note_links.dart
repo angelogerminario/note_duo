@@ -148,11 +148,17 @@ class WorkspaceLinks implements LinkHost {
   Future<List<String>> pasteFiles() async {
     final actions = _container.read(noteActionsProvider);
     if (actions == null || !actions.canWrite) return const [];
-    return attach(await _container.read(pasteboardProvider).files());
+    return _save(await _container.read(pasteboardProvider).files());
   }
 
   @override
-  Future<List<String>> attach(List<PastedFile> files) async {
+  Future<ImportResult> attach(List<OutsideFile> files) async {
+    final actions = _container.read(noteActionsProvider);
+    if (actions == null) throw const VaultReadOnly();
+    return actions.attachIncoming(files, beside: from);
+  }
+
+  Future<List<String>> _save(List<PastedFile> files) async {
     final actions = _container.read(noteActionsProvider);
     if (actions == null || !actions.canWrite || files.isEmpty) return const [];
     final now = DateTime.now();
@@ -166,7 +172,7 @@ class WorkspaceLinks implements LinkHost {
   Future<List<String>> pickImages() async {
     final actions = _container.read(noteActionsProvider);
     if (actions == null || !actions.canWrite) return const [];
-    return attach(await _container.read(photoPickerProvider).pick());
+    return _save(await _container.read(photoPickerProvider).pick());
   }
 
   @override
@@ -176,7 +182,7 @@ class WorkspaceLinks implements LinkHost {
   Future<List<String>> takePhoto() async {
     final actions = _container.read(noteActionsProvider);
     if (actions == null || !actions.canWrite) return const [];
-    return attach(await _container.read(photoPickerProvider).takePhoto());
+    return _save(await _container.read(photoPickerProvider).takePhoto());
   }
 
   @override

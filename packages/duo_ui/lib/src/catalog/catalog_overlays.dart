@@ -196,6 +196,10 @@ final catalogOverlays = <CatalogPart>[
         ).undo('“Roadmap” is in the trash', icon: FLucideIcons.trash2, onUndo: catalogPress),
         key: const Key('open-notice'),
       ),
+      _opener('Working', FLucideIcons.loader, () {
+        final done = Notices.of(context).working('Adding 3 files to Travel…');
+        unawaited(Future<void>.delayed(const Duration(seconds: 2)).then((_) => done()));
+      }, key: const Key('open-working')),
       _opener('Toast', FLucideIcons.bell, () => _toast(context), key: const Key('open-toast')),
     ]),
   ),

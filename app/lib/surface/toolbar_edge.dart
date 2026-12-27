@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../design/design.dart';
 import '../services/device_preferences.dart';
 
-/// The edge of the board the canvas's toolbar is on (any edge, on every device; dragged there or
-/// picked in the canvas's ⚙; kept on this device).
+/// The edge of the page the drawing toolbar is on (any edge, on every device; dragged there or picked
+/// in Toolbar Position; kept on this device, a phone's apart: `ToolbarStand`).
 enum ToolbarEdge {
   bottom('Bottom', FLucideIcons.panelBottom, Alignment.bottomCenter),
   top('Top', FLucideIcons.panelTop, Alignment.topCenter),
@@ -22,8 +22,18 @@ enum ToolbarEdge {
   /// The edge named [name]; the bottom when none is chosen.
   static ToolbarEdge of(String? name) => values.asNameMap()[name] ?? bottom;
 
-  /// The one chosen on this device.
+  /// The one chosen for a wide window.
   static const preference = Preference<ToolbarEdge>('canvas.toolbarEdge', _saved, encode: Saved.name);
+
+  /// The one chosen for a phone, the folded Duo too; null: the bar's own place there (internal 1976).
+  static const phonePreference = Preference<ToolbarEdge?>(
+    'canvas.phoneToolbarEdge',
+    _savedPhone,
+    encode: _name,
+  );
+
+  static ToolbarEdge? _savedPhone(Object? name) => values.asNameMap()[Saved.text(name)];
+  static String? _name(ToolbarEdge? edge) => edge?.name;
 
   static ToolbarEdge _saved(Object? name) => of(Saved.text(name));
 
@@ -39,14 +49,17 @@ enum ToolbarEdge {
   };
 }
 
+/// How far [point] is from [edge] of a board of [size].
+double edgeDistance(ToolbarEdge edge, Offset point, Size size) => switch (edge) {
+  ToolbarEdge.bottom => size.height - point.dy,
+  ToolbarEdge.top => point.dy,
+  ToolbarEdge.left => point.dx,
+  ToolbarEdge.right => size.width - point.dx,
+};
+
 /// The edge of a board of [size] nearest [point] (the bottom of equals, then the top).
 ToolbarEdge nearestEdge(Offset point, Size size) {
-  final distances = {
-    ToolbarEdge.bottom: size.height - point.dy,
-    ToolbarEdge.top: point.dy,
-    ToolbarEdge.left: point.dx,
-    ToolbarEdge.right: size.width - point.dx,
-  };
+  final distances = {for (final edge in ToolbarEdge.values) edge: edgeDistance(edge, point, size)};
   var best = ToolbarEdge.bottom;
   for (final MapEntry(:key, :value) in distances.entries) {
     if (value < distances[best]!) best = key;

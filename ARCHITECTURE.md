@@ -32,6 +32,7 @@ Only `duo_ui` needs Flutter. The others are plain Dart, so you can test them wit
 | `caldav` | Calendars on a CalDAV server | |
 | `pdf_ink` | PDFs through PDFium, and the ink written on them | `json_canvas` |
 | `theme_files` | Themes: the built-in ones, reading and writing theme files | |
+| `self_update` | Updates of the Windows and Linux app: a signed feed, the download, swapping the app's folder | |
 | `terminal_pty` | A shell on a terminal | |
 | `sync` | Git, the sync loop, merging, conflicts | `git_crypt`, `vault`, `json_canvas`, `obsidian_md`, `study` |
 | `duo_ui` | Buttons, menus, sheets and the theme, built on [forui](https://forui.dev) | `theme_files` |

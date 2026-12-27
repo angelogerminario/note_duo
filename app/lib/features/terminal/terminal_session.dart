@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:terminal_pty/terminal_pty.dart' show canTypePath, shellPaths;
+import 'package:vault/vault.dart' show incomingName;
 import 'package:xterm/xterm.dart' show Terminal;
 
 import '../../platform/external_drop.dart';
-import '../../platform/pasteboard.dart' show PastedFile;
 import '../../platform/terminal.dart';
 import '../../services/services.dart';
 
@@ -87,15 +87,15 @@ final class VaultTerminal {
   /// its path typed (the folders go when the terminal ends); text is pasted. False when a name has
   /// control characters: nothing is typed.
   Future<bool> drop(ExternalDrop drop) async {
-    final text = drop.text;
-    final paths = drop.paths.isNotEmpty || (text != null && text.isNotEmpty) || !drop.hasFiles
-        ? drop.paths
-        : await _saved(await drop.readFiles());
+    final content = await drop.content, text = content.text;
+    final paths = content.paths.isNotEmpty || text != null || content.files.isEmpty
+        ? content.paths
+        : await _saved(content.files);
     if (_disposed) return true;
     if (!paths.every(canTypePath)) return false;
     if (paths.isNotEmpty) {
       terminal.textInput(shellPaths(Platform.operatingSystem, paths));
-    } else if (text != null && text.isNotEmpty) {
+    } else if (text != null) {
       terminal.paste(text);
     }
     return true;
@@ -103,14 +103,24 @@ final class VaultTerminal {
 
   final _dropFolders = <Directory>[];
 
-  Future<List<String>> _saved(List<PastedFile> files) async {
-    if (files.isEmpty) return const [];
+  Future<List<String>> _saved(List<DroppedFile> files) async {
     final folder = await Directory.systemTemp.createTemp('Note Duo drop ');
     _dropFolders.add(folder);
     final now = DateTime.now();
-    return [
-      for (final f in files) (await File('${folder.path}/${f.fileName(now)}').writeAsBytes(f.bytes)).path,
-    ];
+    return [for (final (i, f) in files.indexed) await _savedIn(folder, i, f.fileName(now), f)];
+  }
+
+  /// [file] in [folder], where the other app's copy of it goes too; two of one name keep apart.
+  Future<String> _savedIn(Directory folder, int index, String fileName, DroppedFile file) async {
+    final name = incomingName(fileName.replaceAll(RegExp(r'[/\\]'), ' ')) ?? 'File ${index + 1}';
+    var to = File('${folder.path}/$name');
+    if (await to.exists()) to = File('${folder.path}/${index + 1} $name');
+    if (file.path case final path?) {
+      await File(path).copy(to.path);
+    } else {
+      await to.writeAsBytes(file.bytes!);
+    }
+    return to.path;
   }
 
   /// Ends the shell (the vault closed).
