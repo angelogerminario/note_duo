@@ -9,4 +9,5 @@ environment:
 dev_dependencies:
   test: ^1.26.0
 dependencies:
+  crypto: ^3.0.3
   unorm_dart: ^0.3.3

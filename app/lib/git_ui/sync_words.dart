@@ -53,7 +53,7 @@ bool syncNeedsAttention(SyncState s) => s.conflicts.isNotEmpty || !(s.problem?.i
 String syncProblemTitle(SyncProblem p, DateTime now, {bool signedIn = false}) => switch (p) {
   SyncOffline() => 'Offline. Changes will sync later.',
   SyncWaitingForWifi() => 'Waiting for Wi-Fi',
-  SyncAuthFailed() => signedIn ? 'GitHub no longer accepts this sign-in' : 'The token was refused',
+  SyncAuthFailed() => signedIn ? 'GitHub ended the connection' : 'The token was refused',
   SyncNoAccount() => 'No account for this repository on this device',
   SyncReadOnly() => 'Read-only. Add an account to upload changes.',
   SyncForbidden() =>
@@ -77,12 +77,12 @@ String syncProblemTitle(SyncProblem p, DateTime now, {bool signedIn = false}) =>
 /// installed on (an OAuth App's reaches all of the account's).
 String? syncProblemExplanation(SyncProblem p, {bool signedIn = false, bool gitHubApp = false}) => switch (p) {
   SyncAuthFailed() when signedIn =>
-    'It expired or was revoked. Your notes are safe here. Sync resumes when you sign in '
-        'again.',
+    'It expired or was revoked. Your notes are safe here. Sync resumes when you connect '
+        'GitHub again.',
   SyncAuthFailed() =>
     'It expired or was revoked. Your notes are safe here. Sync resumes when you add a new '
         'one.',
-  SyncNoAccount() => 'Sign in or add a token. Your notes are safe here.',
+  SyncNoAccount() => 'Connect GitHub or add a token. Your notes are safe here.',
   SyncReadOnly() =>
     'You still get changes from the repository. Your own changes are saved here, and upload '
         'once you add an account that can write to it.',

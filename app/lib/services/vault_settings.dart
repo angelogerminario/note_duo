@@ -31,4 +31,11 @@ class VaultConfigNotifier extends Notifier<VaultConfig?> {
     _saving = write;
     return write;
   }
+
+  /// Keeps the writing guide in the vault or takes it away ([VaultGuide.settleWritingGuide]).
+  Future<void> setWritingGuide({required bool on}) async {
+    final vault = ref.read(openVaultProvider).value?.vault;
+    await change((c) => c.withWritingGuide(on: on));
+    await vault?.settleWritingGuide(on: on);
+  }
 }

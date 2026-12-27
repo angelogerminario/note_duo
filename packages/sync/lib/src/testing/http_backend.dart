@@ -52,11 +52,21 @@ class GitHttpServer {
     var cut = false;
     await for (final piece in req) {
       body.add(piece);
-      if (cut = cutWhen?.call(body.length) ?? false) break;
+      cut = cutWhen?.call(body.length) ?? false;
+      if (cut && body.length != req.contentLength) break;
     }
     requests.add('${req.method} ${req.uri}');
     received.add(body.length);
-    if (cut) return; // leaving its body unread closed the connection
+    if (cut) {
+      // A body left unread closes the connection. One that had all come in doesn't: the client would
+      // wait for an answer until the idle time is over.
+      try {
+        await _hangUp(req);
+      } on Object {
+        // Closed already.
+      }
+      return;
+    }
     final bytes = body.takeBytes();
     protocols.add(req.headers.value('git-protocol'));
     if (fault case final f?) {

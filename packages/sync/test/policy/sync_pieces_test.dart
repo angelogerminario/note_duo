@@ -41,6 +41,17 @@ void main() {
     expect(GitRemoteAddress.tryParse('https://git hub.com/a/b'), isNull);
   });
 
+  test('two devices with the writing guide keep one of them whole', () {
+    final path = WritingGuide.path.value, known = WritingGuide.bytes, other = bytes('# A newer one\n');
+    ContentMergeResult merge(Uint8List ours, Uint8List theirs) => merger.merge(path, null, ours, theirs);
+    expect((merge(known, other) as ContentMerged).data, other);
+    expect((merge(other, known) as ContentMerged).data, other);
+    expect((merge(known, known) as ContentMerged).data, known);
+    // Two of somebody's own are texts like any other, and so is the guide's text elsewhere.
+    expect((merge(bytes('a\n'), bytes('b\n')) as ContentMerged).data, bytes('a\nb\n'));
+    expect((merger.merge('Copy.md', null, known, other) as ContentMerged).data, isNot(other));
+  });
+
   test('conflict copy names round trip', () {
     final date = DateTime.fromMillisecondsSinceEpoch(1762871520 * 1000);
     final name = ConflictCopy.name('Folder/Meeting.md', 'iPad', date: date);

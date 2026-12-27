@@ -57,9 +57,21 @@ class StudyButtons extends StatelessWidget {
   Widget _answer(BuildContext context, StudyAnswer answer) {
     final gap = context.tokens.gap;
     final color = answer.color(context);
+    final colors = context.theme.colors;
+    // The answer's colour, pale (internal 1954).
+    ShapeDecoration box(double strength) => ShapeDecoration(
+      shape: RoundedSuperellipseBorder(borderRadius: context.theme.style.borderRadius.md),
+      color: Color.alphaBlend(color.withValues(alpha: strength), colors.card),
+    );
     return FButton(
       key: Key('study-${answer.name}'),
       variant: .outline,
+      style: .delta(
+        decoration: .delta([
+          .base(.value(box(0.12))),
+          .match({.hovered, .pressed}, .value(box(0.2))),
+        ]),
+      ),
       onPress: () => onAnswer(answer),
       child: Flexible(
         // Shrinks to fit a narrow phone or large text rather than spill over.

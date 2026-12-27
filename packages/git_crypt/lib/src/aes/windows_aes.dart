@@ -9,7 +9,7 @@ import 'native_memory.dart';
 /// (ECB, what CTR is made of) and XORed here.
 final class WindowsAes implements AesCtr {
   /// `BCRYPT_AES_ECB_ALG_HANDLE`, there since Windows 10.
-  static const _aesEcb = 0x000001a1;
+  static const _aesEcb = 0x000001b1;
 
   static final _bcrypt = DynamicLibrary.open('bcrypt.dll');
   static final _makeKey = _bcrypt

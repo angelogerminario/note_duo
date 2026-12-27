@@ -49,7 +49,7 @@ void main() {
       syncStatusLine(state(problem: SyncRateLimited(now.add(const Duration(minutes: 3)))), now),
       'Server busy. Retrying in 3 minutes.',
     );
-    expect(syncStatusLine(state(problem: const SyncAuthFailed()), now, signedIn: true), contains('sign-in'));
+    expect(syncStatusLine(state(problem: const SyncAuthFailed()), now, signedIn: true), contains('GitHub ended the connection'));
     final cut = SyncServerTrouble(
       const GitNetworkError('Connection reset by peer'),
       now.add(const Duration(minutes: 2)),

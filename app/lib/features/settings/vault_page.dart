@@ -8,10 +8,11 @@ import '../../planner_data/planner_data.dart' show showPlannerFilesPreference;
 import '../../services/services.dart';
 import 'new_things.dart';
 import 'vault_rows.dart';
+import 'writing_guide_row.dart';
 
 /// Settings › Current Vault › Vault: which vault it is; where new notes, attachments and drawings
 /// go ([NewThingsSection], kept in the vault); whether the Files list shows `Events/` and
-/// `To-do.md` (this device's). A phone's page, called Folders, leaves the vault out ([card]): the
+/// `To-do.md` (this device's); whether the vault has the writing guide. A phone's page, called Folders, leaves the vault out ([card]): the
 /// list it opens from has it at its top.
 class VaultPage extends ConsumerWidget {
   const VaultPage({super.key, this.card = true});
@@ -44,6 +45,7 @@ class VaultPage extends ConsumerWidget {
             ),
           ],
         ),
+        const WritingGuideSection(),
       ],
     );
   }

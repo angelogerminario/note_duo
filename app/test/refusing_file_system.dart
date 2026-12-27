@@ -49,6 +49,9 @@ final class RefusingFileSystem implements FileSystem {
   Future<bool> leadsOut(String path) => _files.leadsOut(path);
 
   @override
+  Future<bool> isLink(String path) => _files.isLink(path);
+
+  @override
   Future<void> createFolder(String path) => _files.createFolder(path);
 
   @override
@@ -59,4 +62,7 @@ final class RefusingFileSystem implements FileSystem {
 
   @override
   Future<void> delete(String path) => _files.delete(path);
+
+  @override
+  Future<void> deleteEmptyFolder(String path) => _files.deleteEmptyFolder(path);
 }

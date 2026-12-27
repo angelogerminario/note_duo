@@ -29,8 +29,8 @@ String describeGitError(Object error) => switch (error) {
   GitHubSignInError(problem: SignInProblem.denied) => 'GitHub says Note Duo wasn’t allowed in.',
   GitHubSignInError(problem: SignInProblem.expired) => 'The code expired. Get a new one.',
   GitHubSignInError(problem: SignInProblem.notSetUp) =>
-    'Note Duo’s GitHub App isn’t set up for this sign-in (device flow).',
-  GitHubSignInError(:final detail) => detail ?? 'GitHub didn’t sign you in.',
+    'Note Duo’s GitHub App isn’t set up for connecting with a code (device flow).',
+  GitHubSignInError(:final detail) => detail ?? 'GitHub didn’t connect.',
   FileSystemException(:final message, :final osError) => osError == null ? message : '$message: $osError',
   // The secure storage's: the one channel these screens write through.
   PlatformException() => SystemWords.here.keyStoreFailed,

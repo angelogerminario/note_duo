@@ -30,6 +30,9 @@ abstract interface class FileSystem {
   /// Whether [path] is a link to something outside the vault's folder.
   Future<bool> leadsOut(String path);
 
+  /// Whether [path] itself is a link, wherever it leads.
+  Future<bool> isLink(String path);
+
   /// Creates a folder and missing parents; nothing if it exists.
   Future<void> createFolder(String path);
 
@@ -39,6 +42,9 @@ abstract interface class FileSystem {
   /// Deletes a file or a folder with its contents (the vault itself only trashes; this is
   /// for temporary files and the trash's own housekeeping).
   Future<void> delete(String path);
+
+  /// Deletes the folder at [path] if nothing at all is in it, links to nowhere included.
+  Future<void> deleteEmptyFolder(String path);
 }
 
 final class FsStat {

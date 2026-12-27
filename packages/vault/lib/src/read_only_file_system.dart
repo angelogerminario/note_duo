@@ -31,6 +31,9 @@ final class ReadOnlyFileSystem implements FileSystem {
   Future<bool> leadsOut(String path) => inner.leadsOut(path);
 
   @override
+  Future<bool> isLink(String path) => inner.isLink(path);
+
+  @override
   Future<void> createFolder(String path) => _refuse(path);
 
   @override
@@ -38,6 +41,9 @@ final class ReadOnlyFileSystem implements FileSystem {
 
   @override
   Future<void> delete(String path) => _refuse(path);
+
+  @override
+  Future<void> deleteEmptyFolder(String path) => _refuse(path);
 
   static Future<void> _refuse(String path) =>
       Future.error(FsDenied(path, 'the vault is open read-only'));

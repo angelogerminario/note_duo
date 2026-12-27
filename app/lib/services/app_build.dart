@@ -8,6 +8,9 @@ const String buildStamp = String.fromEnvironment('BUILD_STAMP');
 /// The version name from `app/pubspec.yaml` (`0.1.0`).
 const String appVersion = String.fromEnvironment('APP_VERSION');
 
+/// Whether this build is for the App Store or TestFlight (`scripts/testflight.sh`).
+const bool storeBuild = bool.fromEnvironment('APP_STORE');
+
 /// The iOS app's name as Files shows its folder (`ios/Runner/Info.plist`'s display name).
 const String iosAppName = String.fromEnvironment('IOS_APP_NAME', defaultValue: 'Note Duo');
 

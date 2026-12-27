@@ -64,7 +64,7 @@ void main() {
     expect(await session.index.allIndexedPaths(), [VaultPath('Plan.md')]);
     expect(await File('$root/.noteduo/vault.json').exists(), isTrue);
     expect(await File(dirs.indexPath(record.id)).exists(), isTrue);
-    expect(await filesUnder(root), ['.noteduo/vault.json', 'Plan.md']);
+    expect(await filesUnder(root), [WritingGuide.path.value, '.noteduo/vault.json', 'Plan.md']);
     await session.close();
     expect(session.isClosed, isTrue);
     expect(session.vault.isWatching, isFalse);
@@ -127,18 +127,24 @@ void main() {
     expect(await File('$root/Start here.md').readAsString(), contains(RegExp(r'\d{4}-\d\d-\d\d')));
   });
 
-  test('a picked folder is edited in place: only the vault’s settings are added to it', () async {
-    final root = await tempFolder('Plain', {'Note.md': '# Note', '.obsidian/app.json': '{}'});
-    folders.nextPick = root;
-    final session = await openAndScan((await host.pickFolder())!);
-    expect((session.readOnly, session.record.isReadOnly), (false, false));
-    expect(await filesUnder(root), unorderedEquals(['.noteduo/vault.json', '.obsidian/app.json', 'Note.md']));
-    await session.vault.writeText(VaultPath('New.md'), 'x');
-    expect(await File('$root/New.md').readAsString(), 'x');
-    expect(await File('$root/Note.md').readAsString(), '# Note');
-    // Encrypting a folder other apps read isn't offered.
-    expect(session.encryption!.fixed, isTrue);
-  });
+  test(
+    'a picked folder is edited in place: only the vault’s settings and the writing guide are added to it',
+    () async {
+      final root = await tempFolder('Plain', {'Note.md': '# Note', '.obsidian/app.json': '{}'});
+      folders.nextPick = root;
+      final session = await openAndScan((await host.pickFolder())!);
+      expect((session.readOnly, session.record.isReadOnly), (false, false));
+      expect(
+        await filesUnder(root),
+        unorderedEquals([WritingGuide.path.value, '.noteduo/vault.json', '.obsidian/app.json', 'Note.md']),
+      );
+      await session.vault.writeText(VaultPath('New.md'), 'x');
+      expect(await File('$root/New.md').readAsString(), 'x');
+      expect(await File('$root/Note.md').readAsString(), '# Note');
+      // Encrypting a folder other apps read isn't offered.
+      expect(session.encryption!.fixed, isTrue);
+    },
+  );
 
   test('a picked folder with a git repository is edited too, its .git left alone', () async {
     final root = await tempFolder('Repo', {'Note.md': '# Note', '.git/HEAD': 'ref'});
@@ -147,7 +153,10 @@ void main() {
     expect(session.readOnly, isFalse);
     await session.vault.writeText(VaultPath('Note.md'), 'edited');
     expect(await File('$root/Note.md').readAsString(), 'edited');
-    expect(await filesUnder(root), unorderedEquals(['.git/HEAD', '.noteduo/vault.json', 'Note.md']));
+    expect(
+      await filesUnder(root),
+      unorderedEquals([WritingGuide.path.value, '.git/HEAD', '.noteduo/vault.json', 'Note.md']),
+    );
     expect(await File('$root/.git/HEAD').readAsString(), 'ref');
   });
 
@@ -189,6 +198,60 @@ void main() {
     final session = await openAndScan((await host.pickFolder())!);
     expect(session.config.newNoteFolder, 'Inbox');
     expect(session.record.bookmark, 'bm2:$root');
+  });
+
+  test('the writing guide is in a new vault, on the disk only, and stays away once it is off', () async {
+    final record = await host.createBuiltIn('Notes');
+    final guide = File('${dirs.documents}/Notes/${WritingGuide.path.value}');
+    var session = await openAndScan(record);
+    expect(await guide.readAsBytes(), WritingGuide.bytes);
+    expect(await session.vault.allItems(), isEmpty);
+    expect(await session.index.allIndexedPaths(), isEmpty);
+    await session.close();
+
+    await guide.delete();
+    session = await openAndScan(record);
+    expect(await guide.exists(), isTrue, reason: 'an opened vault gets it back');
+    await session.vault.writeMetadata('vault', session.config.withWritingGuide(on: false).toJson());
+    await session.close();
+
+    session = await openAndScan(record);
+    expect(session.config.writingGuide, isFalse);
+    expect(await guide.exists(), isFalse);
+  });
+
+  test('instructions somebody wrote in their vault stay as they are, the guide beside them', () async {
+    const mine = {
+      'My rules.md': 'My rules.',
+      'README.md': 'My vault.',
+      '.agents/skills/mine/SKILL.md': 'My own guide.',
+      '.agents/notes.txt': 'x',
+    };
+    final root = await tempFolder('Mine', mine);
+    folders.nextPick = root;
+    final record = (await host.pickFolder())!;
+    for (final on in [true, false]) {
+      final session = await openAndScan(record);
+      expect(await File('$root/${WritingGuide.path.value}').exists(), isTrue);
+      await session.vault.writeMetadata('vault', session.config.withWritingGuide(on: !on).toJson());
+      await session.vault.settleWritingGuide(on: !on);
+      for (final MapEntry(key: path, value: text) in mine.entries) {
+        expect(await File('$root/$path').readAsString(), text);
+      }
+      await session.close();
+      if (on) await session.vault.fs.write('.noteduo/vault.json', utf8.encode('{"formatVersion": 1}'));
+    }
+  });
+
+  test('a vault opens when the writing guide can’t be written', testOn: '!windows', () async {
+    final record = await host.createBuiltIn('Notes');
+    final folder = Directory('${dirs.documents}/Notes/.agents');
+    await folder.create();
+    await Process.run('chmod', ['555', folder.path]);
+    addTearDown(() => Process.run('chmod', ['755', folder.path]));
+    final session = await openAndScan(record);
+    await session.vault.writeText(VaultPath('New.md'), 'x');
+    expect(await folder.list().isEmpty, isTrue);
   });
 
   test('a vault whose folder is gone does not open, and nothing is left open', () async {

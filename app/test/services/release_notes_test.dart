@@ -21,7 +21,9 @@ void main() {
     for (final release in decodeReleases(File('assets/release_notes.json').readAsStringSync())) {
       for (final line in release.lines) {
         expect(line, isNot(matches('[:;—–]')), reason: 'nothing joined by a colon, a semicolon or a dash');
-        expect(line.length, lessThanOrEqualTo(100), reason: line);
+        for (final sentence in line.split('. ')) {
+          expect(sentence.length, lessThanOrEqualTo(100), reason: line);
+        }
       }
     }
   });

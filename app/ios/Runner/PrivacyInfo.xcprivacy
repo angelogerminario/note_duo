@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The app's privacy manifest. Flutter's engine and each plugin ship their own; this adds what
      the app's own code does: it reads the dates of the vault's files, in the app's container
-     and in folders the user picked. No tracking, no data collected. -->
+     and in folders the user picked. The time since the device started is stylet's, which times the
+     pen's strokes and ships an empty manifest. No tracking, no data collected. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -20,6 +21,14 @@
 			<array>
 				<string>C617.1</string>
 				<string>3B52.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
 			</array>
 		</dict>
 	</array>

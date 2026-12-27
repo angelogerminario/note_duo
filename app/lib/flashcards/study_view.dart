@@ -19,6 +19,7 @@ import 'study_pile.dart';
 /// ([onExit], also ✕ and Escape). The arrow by the bar (⌘Z, Ctrl+Z) brings the last card back, turned:
 /// answered anew, that answer takes the place of the first in its record; left, the first stands. The buttons
 /// carry their keys where there is a keyboard. [records] are the cards' records when it starts, in order;
+/// It stands on the frame's quiet ground, so the card stands out (internal 1954).
 /// [dueLeft] counts the deck's cards still due today.
 class StudyView extends StatefulWidget {
   const StudyView({
@@ -123,7 +124,12 @@ class _StudyViewState extends State<StudyView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ColoredBox(
+    color: PageGroups.ground(context),
+    child: SurfaceTheme(ThemeSurface.frame, child: Builder(builder: _page)),
+  );
+
+  Widget _page(BuildContext context) {
     final pad = context.tokens.padding;
     void answer(StudyAnswer a) => _answer(a);
     return CallbackShortcuts(

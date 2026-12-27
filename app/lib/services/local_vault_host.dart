@@ -87,6 +87,14 @@ final class LocalVaultHost implements VaultHost {
       final indexer = VaultIndexer(vault, index);
       final settings = resolved.kind == VaultKind.git ? await GitVaultSettings.load(root) : null;
       if (settings != null) repository = await git.open(root);
+      if (!resolved.isReadOnly) {
+        // Before the first sync looks at the files.
+        try {
+          await vault.settleWritingGuide(on: config.writingGuide);
+        } on Object catch (e, stack) {
+          onTrouble?.call(e, stack, 'writing the guide'); // the vault opens all the same
+        }
+      }
       final documents = OpenDocuments();
       final sync = repository == null
           ? null

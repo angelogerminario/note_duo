@@ -5,7 +5,7 @@ import '../design/design.dart';
 import '../services/services.dart';
 
 /// The account a repository is reached with: the host's accounts, or none (a public
-/// repository), and the ways to add one: Sign in with GitHub (when its app is set up and the
+/// repository), and the ways to add one: Connect GitHub (when its app is set up and the
 /// host is GitHub) and a token.
 class AccountPicker extends ConsumerWidget {
   const AccountPicker({
@@ -71,7 +71,7 @@ class AccountPicker extends ConsumerWidget {
                 mainAxisSize: .min,
                 onPress: enabled ? onSignIn : null,
                 prefix: const GitHubMark(),
-                child: const Text('Sign in with GitHub'),
+                child: const Text('Connect GitHub'),
               ),
             FButton(
               key: const Key('git-add-token'),

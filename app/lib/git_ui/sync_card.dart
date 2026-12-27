@@ -171,7 +171,7 @@ class _SyncCardState extends ConsumerState<SyncCard> {
           }),
         ),
       ],
-      SyncAuthFailed() when signedIn => [open('Sign In Again…', SyncFix.signIn, 'sync-sign-in')],
+      SyncAuthFailed() when signedIn => [open('Connect Again…', SyncFix.signIn, 'sync-sign-in')],
       SyncAuthFailed() ||
       SyncForbidden() when account != null && !signedIn => [open('Update Token…', SyncFix.token)],
       SyncForbidden() when signedIn => [

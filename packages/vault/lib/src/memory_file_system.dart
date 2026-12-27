@@ -114,6 +114,9 @@ final class MemoryFileSystem implements FileSystem {
   Future<bool> leadsOut(String path) async => false;
 
   @override
+  Future<bool> isLink(String path) async => false;
+
+  @override
   Future<void> createFolder(String path) async {
     if (path.isEmpty) return;
     final existing = _nodes[_key(path)];
@@ -149,5 +152,12 @@ final class MemoryFileSystem implements FileSystem {
   Future<void> delete(String path) async {
     final k = _key(path);
     _nodes.removeWhere((key, _) => key == k || key.startsWith('$k/'));
+  }
+
+  @override
+  Future<void> deleteEmptyFolder(String path) async {
+    final k = _key(path);
+    if (_nodes[k]?.isFolder != true || _nodes.keys.any((key) => key.startsWith('$k/'))) return;
+    _nodes.remove(k);
   }
 }

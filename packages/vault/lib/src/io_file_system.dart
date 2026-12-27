@@ -100,6 +100,9 @@ final class IoFileSystem implements FileSystem {
   }
 
   @override
+  Future<bool> isLink(String path) async => FileSystemEntity.isLink(await _find(path));
+
+  @override
   Future<void> write(String path, Uint8List bytes, {DateTime? modified}) => _guard(path, () async {
         // A link to a file stays one: what it points at is written.
         var target = await _find(path);
@@ -158,6 +161,13 @@ final class IoFileSystem implements FileSystem {
         } else {
           await whileShared(() => File(at).delete());
         }
+      });
+
+  @override
+  Future<void> deleteEmptyFolder(String path) => _guard(path, () async {
+        final folder = Directory(await _find(path));
+        if (!await folder.exists() || !await folder.list(followLinks: false).isEmpty) return;
+        await whileShared(folder.delete);
       });
 
   static Future<T> _guard<T>(String path, Future<T> Function() body) async {

@@ -128,6 +128,21 @@ void main() {
     expect(troubles, ['syncing: GitServerError(503)']);
   });
 
+  test('an upload cut off at its last byte goes on by itself too', () async {
+    final session = await host.open(await host.cloneGit(request(server.url('notes.git'))));
+    addTearDown(session.close);
+    final sync = session.sync!;
+    await sync.states.firstWhere((s) => !s.phase.isBusy && s.lastSync != null);
+    final random = Random(2);
+    File('${session.root}/Photo.jpg').writeAsBytesSync([for (var i = 0; i < 300000; i++) random.nextInt(256)]);
+    var cuts = 0;
+    server.cutWhen = (bytes) => bytes > 300000 && cuts++ == 0;
+    await sync.syncNow();
+    expect(cuts, greaterThan(1));
+    expect(sync.state.problem, isNull);
+    expect(sync.state.unpushedCount, 0);
+  });
+
   test('an open git vault syncs; closing it commits what is left', () async {
     final record = await host.cloneGit(request(server.url('notes.git')));
     final session = await host.open(record);
@@ -153,6 +168,33 @@ void main() {
     final log = git(['log', '-1', '--format=%an %s', '--name-only'], '${dirs.documents}/notes');
     expect(log, contains('Phone'));
     expect(log, contains('Ideas/Three.md'));
+  });
+
+  test('the writing guide is one small commit; a changed one comes back and stays', () async {
+    final record = await host.cloneGit(request(server.url('notes.git')));
+    var session = await host.open(record);
+    await session.sync!.states.firstWhere((s) => !s.phase.isBusy && s.lastSync != null);
+    await session.sync!.syncNow();
+    String onServer(List<String> args) => git(['--git-dir', 'notes.git', ...args], remotes);
+    final guide = WritingGuide.path.value;
+    expect(onServer(['log', '--format=%an', 'main', '--', guide]), 'Phone');
+    expect(onServer(['ls-tree', '-r', '--name-only', 'main']), isNot(contains('.gitkeep')));
+    await session.close();
+
+    // Another device's newer version, or somebody's own.
+    git(['pull', '-q', '--no-rebase', 'origin', 'main'], '$remotes/mac');
+    File('$remotes/mac/$guide').writeAsStringSync('# Another one\n');
+    git(['commit', '-q', '-am', 'guide'], '$remotes/mac');
+    git(['push', '-q', 'origin', 'main'], '$remotes/mac');
+    for (var i = 0; i < 2; i++) {
+      session = await host.open(record);
+      await session.sync!.states.firstWhere((s) => !s.phase.isBusy && s.lastSync != null);
+      await session.sync!.syncNow();
+      expect(await session.vault.readText(WritingGuide.path), '# Another one\n');
+      await session.close();
+    }
+    expect(onServer(['log', '--format=%an', 'main', '--', guide]), 'Mac\nPhone');
+    expect(troubles, isEmpty);
   });
 
   test('an open note with an edit takes the Mac\u2019s change; both are pushed', () async {

@@ -78,6 +78,12 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Note Duo adds the photos you pick to your notes.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Note Duo connects to a Git or calendar server on your network, if you use one.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Note Duo uses Face ID to unlock vaults you've chosen to lock.</string>
 	<key>UIFileSharingEnabled</key>

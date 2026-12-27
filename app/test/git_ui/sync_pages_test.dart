@@ -92,7 +92,7 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('a refused sign-in: Sign In Again opens the sign-in; its back is the panel', (tester) async {
+  testWidgets('a refused sign-in: Connect Again opens the sign-in; its back is the panel', (tester) async {
     final accounts = GitAccountStore.memory();
     final account = await accounts.saveSignedIn(
       host: 'github.com',

@@ -107,6 +107,41 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a card is the phone page of its note scaled down: the same lines, whatever its width', (
+    tester,
+  ) async {
+    final words = find.descendant(
+      of: _key('home-file-Projects/Budget.md'),
+      matching: find.textContaining('the train pass', findRichText: true),
+    );
+    final laid = <Size>[], shown = <double>[];
+    for (final size in const [Size(390, 844), Size(1100, 1200)]) {
+      await _pump(tester, size: size);
+      laid.add(tester.renderObject<RenderBox>(words).size);
+      shown.add(tester.getRect(words).width);
+      await closeApp(tester);
+    }
+    expect(laid.first.width, greaterThan(300), reason: 'as wide as on a phone’s page');
+    expect(laid.last.width, laid.first.width);
+    expect(shown.first, lessThan(156), reason: 'inside its card');
+  });
+
+  testWidgets('a card shows a note embedded in its note, and no picture from the web', (tester) async {
+    await _pump(
+      tester,
+      notes: {
+        'Trip.md': '# Trip\n\n![[Packing]]\n\n![](https://example.com/a.png)\n',
+        'Packing.md': 'A coat and boots.',
+      },
+    );
+    final card = _key('home-file-Trip.md');
+    Finder inside(Finder f) => find.descendant(of: card, matching: f);
+    expect(inside(find.textContaining('A coat and boots', findRichText: true)), findsOneWidget);
+    expect(inside(find.text('example.com', findRichText: true)), findsOneWidget);
+    expect(inside(find.byType(Image)), findsNothing);
+    await closeApp(tester);
+  });
+
   testWidgets('a cut note’s fade ends above its card’s bottom border', (tester) async {
     await _pump(tester, size: const Size(393, 852));
     final card = _key('home-file-Projects/Budget.md');

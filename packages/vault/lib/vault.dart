@@ -20,3 +20,4 @@ export 'src/vault_import.dart';
 export 'src/vault_path.dart';
 export 'src/vault_types.dart';
 export 'src/windows_names.dart';
+export 'src/writing_guide.dart';

@@ -128,7 +128,7 @@ class SetupWhere extends StatelessWidget {
             key: const Key('git-setup-github'),
             prefix: const GitHubMark(),
             title: const Text('GitHub'),
-            subtitle: const Text('Sign in, then pick the repository'),
+            subtitle: const Text('Connect it, then pick the repository'),
             suffix: const Icon(FLucideIcons.chevronRight),
             onPress: onGitHub,
           ),

@@ -3,6 +3,7 @@
 // - .canvas: card by card, key by key (card text merged as text), ink stroke by stroke;
 // - app settings (.noteduo/, .obsidian/): ours wins quietly, but the flashcards' records
 //   (.noteduo/flashcards.json) merge card by card, the one answered last winning;
+// - the app's writing guide: the newer version, or the one somebody changed;
 // - anything else (images, PDFs, old-format ink .svg): ours stays, theirs becomes a
 //   conflict copy.
 import 'dart:convert';
@@ -10,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:json_canvas/json_canvas.dart';
 import 'package:study/study.dart' show StudyRecords;
-import 'package:vault/vault.dart' show prettyJson;
+import 'package:vault/vault.dart' show WritingGuide, prettyJson;
 
 import '../git/git_types.dart';
 import '../merge/text_merge.dart';
@@ -27,6 +28,9 @@ final class VaultContentMerger implements GitContentMerger {
     if (path == studyRecordsPath) return ContentMerged(_studyRecords(ours, theirs));
     final first = path.split('/').first;
     if (first == '.noteduo' || first == '.obsidian') return ContentMerged(ours);
+    if (path == WritingGuide.path.value) {
+      if (WritingGuide.pick(ours, theirs) case final guide?) return ContentMerged(guide);
+    }
     final ext = _extension(path);
     if (ext == 'canvas' || textExtensions.contains(ext) || (ext.isEmpty && isText(ours) && isText(theirs))) {
       final o = _utf8(ours), t = _utf8(theirs);

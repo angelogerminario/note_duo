@@ -13,9 +13,18 @@ import 'whole_display.dart' show isWholeComment;
 /// A note's first blocks drawn as the editor draws them away from the caret, read-only: a link's
 /// preview, an embedded note. Its properties and comments aren't shown. Whole blocks (code, formulas,
 /// diagrams, tables) show their source unless [whole]; embeds inside stay links unless [embed] draws
-/// them.
+/// them. [weight] is its paragraphs'; [centered] centres a text of paragraphs only (a list or code stays
+/// at the start).
 class NoteBlocksView extends StatelessWidget {
-  const NoteBlocksView({super.key, required this.text, this.maxBlocks = 40, this.embed, this.whole});
+  const NoteBlocksView({
+    super.key,
+    required this.text,
+    this.maxBlocks = 40,
+    this.embed,
+    this.whole,
+    this.weight,
+    this.centered = false,
+  });
 
   final String text;
 
@@ -27,6 +36,9 @@ class NoteBlocksView extends StatelessWidget {
 
   /// Draws whole blocks as the note draws them, this highlighting their code.
   final CodeHighlighter? whole;
+
+  final FontWeight? weight;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +52,14 @@ class NoteBlocksView extends StatelessWidget {
       for (final c in charts)
         for (var i = c.table + 1; i <= c.fence; i++) i,
     };
+    final drawn = [..._blocks(blocks, under)];
+    final middle = centered && drawn.every((b) => b.block.kind == BlockKind.paragraph);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: middle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        for (final b in _blocks(blocks, under))
+        for (final b in drawn)
           (whole == null ? null : wholeBlock(b, e, whole!, chart: charted[b.id])) ??
-              _block(b, e, refs, notes, MediaQuery.textScalerOf(context)),
+              _block(b, e, refs, notes, MediaQuery.textScalerOf(context), middle: middle),
       ],
     );
   }
@@ -63,9 +77,19 @@ class NoteBlocksView extends StatelessWidget {
     }
   }
 
-  Widget _block(EditorBlock block, EditorStyles e, LinkRefs refs, Footnotes notes, TextScaler scaler) {
+  Widget _block(
+    EditorBlock block,
+    EditorStyles e,
+    LinkRefs refs,
+    Footnotes notes,
+    TextScaler scaler, {
+    required bool middle,
+  }) {
     final b = block.block;
-    final style = blockStyle(b, e, active: false);
+    final plain = blockStyle(b, e, active: false);
+    final style = b.kind == BlockKind.paragraph && weight != null
+        ? plain.copyWith(fontWeight: weight)
+        : plain;
     if (b.kind.isWhole) return Text(b.source.trimRight(), style: e.mono);
     if (b.kind == BlockKind.rule) return ThematicBreak(styles: e, height: e.gap * 2);
     final shown = blockDisplay(
@@ -101,6 +125,7 @@ class NoteBlocksView extends StatelessWidget {
               shown.span,
             ],
           ),
+          textAlign: middle ? TextAlign.center : null,
         ),
       ),
     );

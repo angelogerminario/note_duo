@@ -46,7 +46,7 @@ void main() {
     expect(showing('Hola'), isFalse, reason: 'the card flips over: the question side still up');
     await tester.pumpAndSettle();
     expect(showing('Hola'), isTrue, reason: 'its answer side');
-    expect(showing('Hello'), isTrue, reason: 'the question small above it');
+    expect(showing('Hello'), isTrue, reason: 'the question above it');
     expect(textOf(tester, 'study-when-wrong'), 'again soon');
     final right = textOf(tester, 'study-when-right');
     expect(right, matches(RegExp(r'^(tomorrow|in \d+ days)$')), reason: 'a new card known: days');

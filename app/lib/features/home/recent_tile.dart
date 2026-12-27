@@ -8,7 +8,7 @@ import '../../editor/editor.dart';
 import '../../services/services.dart';
 import 'recent_kind.dart';
 
-/// The top of a recent note as [NotePreview] shows it, read again when the note changes
+/// The top of a recent note as [NotePage] shows it, read again when the note changes
 /// (`changed`); empty when it can't be read. Only its first bytes become text: a note can be
 /// megabytes long.
 final recentPreviewProvider = FutureProvider.autoDispose
@@ -27,8 +27,7 @@ FutureProvider<String> recentPreviewOf(NoteSummary note) =>
     recentPreviewProvider((path: note.path, changed: note.modified, title: note.title));
 
 /// A recent note on Home with room (internal 1275 and 1282): a card with its kind's icon and its title,
-/// a line, and the note in miniature ([NotePreview]: its formatting, its pictures) fading out at the
-/// foot. It lifts a little under the mouse and sinks while pressed. As big as it is given, or, when it
+/// a line, and the note's page scaled down ([NotePage], internal 1955) fading out at the foot. It lifts a little under the mouse and sinks while pressed. As big as it is given, or, when it
 /// [fits], as tall as its note needs.
 class RecentTile extends ConsumerStatefulWidget {
   const RecentTile(this.note, {super.key, required this.onPress, this.fits = false, this.small = false});
@@ -39,7 +38,7 @@ class RecentTile extends ConsumerStatefulWidget {
   /// As tall as the note's miniature, up to [_tallest] of it (the masonry's cards).
   final bool fits;
 
-  /// The note smaller, two lines of title at most (a phone's row): more of it shows.
+  /// Two lines of title at most (a phone's row): more of the note shows.
   final bool small;
 
   /// A card's width over its height.
@@ -47,9 +46,6 @@ class RecentTile extends ConsumerStatefulWidget {
 
   /// The most of a note's miniature a card that [fits] shows.
   static const _tallest = 200.0;
-
-  /// The width a miniature's lines are laid out for in a card whose width follows the page.
-  static const _laidWidth = 136.0;
 
   @override
   ConsumerState<RecentTile> createState() => _RecentTileState();
@@ -62,6 +58,7 @@ class _RecentTileState extends ConsumerState<RecentTile> {
   /// The miniature: a whole little note, not built again with its card (another note saved, the mouse
   /// over it).
   final _miniature = MadeOnce();
+  final _embeds = EmbedCache();
 
   @override
   Widget build(BuildContext context) {
@@ -142,10 +139,9 @@ class _RecentTileState extends ConsumerState<RecentTile> {
 
   Widget _preview() {
     final read = _text != null, text = _shown, path = widget.note.path;
-    final small = widget.small, fits = widget.fits;
-    final size = (context.text.xs.fontSize ?? 12) * (small ? 0.6 : 0.75), card = context.theme.colors.card;
+    final fits = widget.fits, card = context.theme.colors.card;
     return _miniature(
-      (path, text, read, small, fits, size, card),
+      (path, text, read, fits, card),
       () => Opacity(
         opacity: read ? 1 : 0,
         child: CustomPaint(
@@ -157,12 +153,11 @@ class _RecentTileState extends ConsumerState<RecentTile> {
               // Unread, only a card that fits needs the lines, for its height: the others would build
               // a note nobody sees.
               child: read || fits
-                  ? NotePreview(
+                  ? NotePage(
                       text: text,
-                      textSize: size,
                       maxHeight: fits ? RecentTile._tallest : null,
-                      laidWidth: small ? null : RecentTile._laidWidth,
-                      embed: WorkspaceLinks(ProviderScope.containerOf(context, listen: false), path).embed,
+                      links: WorkspaceLinks(ProviderScope.containerOf(context, listen: false), path),
+                      embeds: _embeds,
                     )
                   : const SizedBox.expand(),
             ),
@@ -193,7 +188,7 @@ class _FadeOut extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.6, 0.95],
+          stops: const [0.75, 1],
           colors: [color.withValues(alpha: 0), color],
         ).createShader(bounds),
     );

@@ -120,7 +120,9 @@ class AboutRows extends ConsumerWidget {
     );
   }
 
-  Widget _about(WidgetRef ref) => SettingsSection(
+  Widget _about(WidgetRef ref) => _rows(ref, developer: ref.watch(developerRowsProvider));
+
+  Widget _rows(WidgetRef ref, {required bool developer}) => SettingsSection(
     title: titled ? 'About' : null,
     children: [
       SettingsLink(
@@ -148,21 +150,22 @@ class AboutRows extends ConsumerWidget {
         },
         onPressed: onErrorLog,
       ),
-      if (onOpenGallery != null)
+      if (developer && onOpenGallery != null)
         SettingsLink(
           key: const Key('open-gallery'),
           icon: AppIcons.color,
           title: 'Design Gallery',
           onPressed: onOpenGallery,
         ),
-      SettingsSwitch(
-        switchKey: const Key('vault-mock-notes'),
-        icon: FLucideIcons.flaskConical,
-        title: 'Test Vault',
-        detail: 'New vaults start with demo files',
-        value: ref.watch(generatedNotesProvider),
-        onChanged: ref.read(generatedNotesProvider.notifier).set,
-      ),
+      if (developer)
+        SettingsSwitch(
+          switchKey: const Key('vault-mock-notes'),
+          icon: FLucideIcons.flaskConical,
+          title: 'Test Vault',
+          detail: 'New vaults start with demo files',
+          value: ref.watch(generatedNotesProvider),
+          onChanged: ref.read(generatedNotesProvider.notifier).set,
+        ),
     ],
   );
 }

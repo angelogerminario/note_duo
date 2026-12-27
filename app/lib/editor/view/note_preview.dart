@@ -2,12 +2,17 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obsidian_md/obsidian_md.dart';
 import 'package:vault/vault.dart' show VaultItemKind, VaultPath;
 
 import '../../design/design.dart';
+import '../../renderers/code_highlighter.dart';
 import '../model/editor_link.dart';
 import 'editor_styles.dart';
+import 'embed_bodies.dart';
+import 'embed_card.dart';
+import 'embed_view.dart';
 import 'link_host.dart';
 import 'preview_lines.dart';
 
@@ -23,7 +28,6 @@ class NotePreview extends StatelessWidget {
     required this.embed,
     this.textSize = phoneText,
     this.maxHeight,
-    this.laidWidth,
   });
 
   /// What [previewText] left of the note.
@@ -38,11 +42,6 @@ class NotePreview extends StatelessWidget {
   /// The tallest it gets; null: as tall as it is given.
   final double? maxHeight;
 
-  /// The width [textSize] and the lines' ends are for, whatever width it is given: it is then the
-  /// same picture, only bigger or smaller (a card resized with its page: its lines hold still).
-  /// Null: the lines end where it does.
-  final double? laidWidth;
-
   /// [textSize] in a phone's small card.
   static const phoneText = 6.0;
 
@@ -55,10 +54,7 @@ class NotePreview extends StatelessWidget {
           final max? => BoxConstraints(minWidth: double.infinity, maxHeight: max),
           null => const BoxConstraints.expand(),
         },
-        child: switch (laidWidth) {
-          final width? => _scaled(width / scale),
-          null => LayoutBuilder(builder: (context, room) => _scaled(room.maxWidth / scale)),
-        },
+        child: LayoutBuilder(builder: (context, room) => _scaled(room.maxWidth / scale)),
       ),
     );
   }
@@ -84,6 +80,77 @@ class NotePreview extends StatelessWidget {
     };
     if (target == null || file == null || VaultPath(file).kind != VaultItemKind.image) return null;
     return _Picture(key: ValueKey(target), target: target, embed: embed);
+  }
+}
+
+/// The top of a note's page scaled down (internal 1955): laid out as on a phone, [pageWidth] wide with
+/// the text at its size in Appearance, its pictures and embedded notes too, then as wide as it is given
+/// and as tall ([maxHeight]: as tall as the note, up to that). Only to look at. A picture from the web is
+/// the card a note shows for one it may not load, and a canvas is its name.
+class NotePage extends ConsumerWidget {
+  const NotePage({super.key, required this.text, required this.links, required this.embeds, this.maxHeight});
+
+  /// What [previewText] left of the note.
+  final String text;
+
+  /// The note's own links.
+  final LinkHost links;
+  final EmbedCache embeds;
+
+  /// The tallest it gets; null: as tall as it is given.
+  final double? maxHeight;
+
+  /// A phone's page.
+  static const pageWidth = 390.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final highlighter = ref.watch(codeHighlighterProvider);
+    final column = pageWidth - EditorStyles.of(context).sidePadding * 2;
+    final media = MediaQuery.of(context);
+    return _OnlyLook(
+      child: ConstrainedBox(
+        constraints: switch (maxHeight) {
+          final max? => BoxConstraints(minWidth: double.infinity, maxHeight: max),
+          null => const BoxConstraints.expand(),
+        },
+        child: FittedBox(
+          fit: BoxFit.fitWidth,
+          alignment: AlignmentDirectional.topStart,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: column,
+            child: MediaQuery(
+              // Pictures are decoded for a card, not for the window.
+              data: media.copyWith(
+                size: Size(pageWidth, media.size.height),
+                devicePixelRatio: media.devicePixelRatio * 0.4,
+              ),
+              child: FileEmbedBodies(
+                builder: noFileEmbedBody,
+                child: PreviewLines(text: text, embed: (node) => _embed(node, highlighter)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _embed(InlineNode node, CodeHighlighter highlighter) {
+    final target = linkTargetOf(node);
+    if (target == null) return null;
+    if (target case UrlLinkTarget(:final url) when url.contains('://')) {
+      final host = Uri.tryParse(url)?.host ?? '';
+      return EmbedCard(icon: AppIcons.picture, title: host.isEmpty ? url : host, detail: 'Web picture');
+    }
+    return EmbedView(
+      target: target,
+      host: links,
+      cache: embeds,
+      highlighter: highlighter,
+      size: node.target?.alias,
+    );
   }
 }
 

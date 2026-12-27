@@ -12,8 +12,10 @@ import 'text_decoding.dart';
 import 'vault_encryption.dart';
 import 'vault_path.dart';
 import 'vault_types.dart';
+import 'writing_guide.dart';
 
 part 'vault_crypt.dart';
+part 'vault_guide.dart';
 part 'vault_ops.dart';
 part 'vault_trash.dart';
 part 'vault_watch.dart';

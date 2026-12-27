@@ -47,7 +47,7 @@ class StudyPile extends StatelessWidget {
                     bottom: sliver,
                     child: AnimatedOpacity(
                       key: Key('study-pile-$i'),
-                      opacity: i > behind ? 0 : const [0.75, 0.45][i - 1],
+                      opacity: i > behind ? 0 : 1,
                       duration: context.motion(Motion.light),
                       child: const FCard(child: SizedBox.expand()),
                     ),

@@ -149,7 +149,7 @@ void main() {
         vault.writeText(VaultPath(path), 'Words of $what\n').ignore();
         await still(t);
       });
-      expect(saved['NotePreview'], lessThan(6));
+      expect(saved['NotePage'], lessThan(6));
     }
   });
 

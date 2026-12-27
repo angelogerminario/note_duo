@@ -207,7 +207,7 @@ class _GitSetupState extends ConsumerState<GitSetup> {
     _error = switch (error) {
       _ when _notInstalled =>
         'Note Duo can’t access this repository. Install its GitHub App on it, then try again.',
-      GitAuthFailed() when signedIn => 'GitHub no longer accepts this sign-in. Go back and sign in again.',
+      GitAuthFailed() when signedIn => 'GitHub ended the connection. Go back and connect it again.',
       _ => describeGitError(error),
     };
   }
@@ -253,7 +253,7 @@ class _GitSetupState extends ConsumerState<GitSetup> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap * 2,
         children: [
-          const SetupLead('Sign in with GitHub'),
+          const SetupLead('Connect GitHub'),
           GitHubSignInPanel(onSignedIn: _accountAdded),
         ],
       ),

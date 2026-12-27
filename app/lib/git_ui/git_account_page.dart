@@ -18,7 +18,7 @@ enum GitAccountStep { token, signIn }
 
 /// The sync panel's "Account": the repository and the account that reaches it, picked at once; a
 /// sign-in or a token added in place. With a [step] it opens on it and is done with it (the sync
-/// card's "Update Token…", "Sign In Again…").
+/// card's "Update Token…", "Connect Again…").
 class GitAccountPage extends ConsumerStatefulWidget {
   const GitAccountPage({super.key, required this.onBack, this.step});
 
@@ -87,7 +87,7 @@ class _GitAccountPageState extends ConsumerState<GitAccountPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap * 2,
         children: [
-          PanelTitle('Sign in with GitHub', onBack: _leaveStep),
+          PanelTitle('Connect GitHub', onBack: _leaveStep),
           GitHubSignInPanel(onSignedIn: (a) => _added(a, s)),
         ],
       ),

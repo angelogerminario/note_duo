@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.7",
+    "date": "2026-12-27",
+    "lines": [
+      "Fixed lists jumping around when you scroll with a Mac's trackpad.",
+      "Flashcards now show the question above the answer on a white card.",
+      "Recent on Home now shows the real note, scaled down.",
+      "Added a hidden file to every vault that teaches AI tools how to write Note Duo's files. You can turn it off in Settings › Vault › Writing Guide.",
+      "Changed some texts in the app."
+    ]
+  },
+  {
     "version": "0.1.6",
     "date": "2026-12-26",
     "lines": [

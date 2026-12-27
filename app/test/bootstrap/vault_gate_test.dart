@@ -146,7 +146,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove…'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Keep them there, or delete them too?'), findsOneWidget, reason: 'asked first');
+    expect(
+      find.textContaining('Keep them there, or delete them too?'),
+      findsOneWidget,
+      reason: 'asked first',
+    );
     await tester.tap(find.byKey(const Key('vault-remove-cancel')));
     await tester.pumpAndSettle();
     expect(store.list.vaults, hasLength(3), reason: 'Cancel keeps it');
@@ -236,6 +240,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vault-status')), findsOneWidget);
     expect(store.list.currentId, 'b');
+    await closeApp(tester);
+  });
+
+  testWidgets('the App Store build has no developer rows in Settings › About', (tester) async {
+    await pumpNoteDuo(
+      tester,
+      FakeVaultHost(),
+      MemoryVaultRegistryStore(),
+      overrides: [developerRowsProvider.overrideWithValue(false)],
+    );
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-licenses'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('open-gallery'), skipOffstage: false), findsNothing);
+    expect(find.byKey(const Key('vault-mock-notes'), skipOffstage: false), findsNothing);
     await closeApp(tester);
   });
 

@@ -25,10 +25,12 @@ stored where Obsidian ignores it. Every app-defined format carries a version num
 │   │                        `./attachments`; files already saved don't move.
 │   │                        `"dailyNoteFolder"`, `"dailyNoteFormat"`: a day's note; the format takes
 │   │                        `YYYY`, `MM`, `DD`, `dddd` (Monday), `ddd` (Mon), and a `/` makes folders.
+│   │                        `"writingGuide": false`: no writing guide in this vault (missing: there is one).
 │   ├── bookmarks.json       the pinned notes
 │   ├── themes.json          themes imported into the vault (Themes, below); their fonts in fonts/
 │   ├── appearance.json      the look picked in Settings › Appearance (Appearance, below)
 │   └── subscriptions.json   calendars subscribed to by link (Subscriptions, below)
+├── .agents/skills/note-duo/ SKILL.md: how to write files for the app (The writing guide, below)
 ├── .trash/                  deleted files (Obsidian-compatible "move to .trash"; Trash, below)
 │   └── .noteduo-trash.json  where each of them was
 └── .git/                    git vaults only: a normal git repository, plus
@@ -64,6 +66,24 @@ stored where Obsidian ignores it. Every app-defined format carries a version num
 
 Not in the vault (the app's own folder, never synced): the search index (`indexes/<id>.sqlite`), `git-accounts.json`,
 the device's preferences, caches.
+
+## The writing guide (`.agents/skills/note-duo/SKILL.md`)
+
+A short text for programs that write files in the vault's folder: a working example of a note, flashcards, a board, the to-do
+list, events and a canvas, and what to leave alone. The folder and the properties at its top (`name`, `description`,
+`metadata`) follow the [open format](https://agentskills.io/specification) such programs look for by themselves. The folder is hidden, so
+neither the app nor Obsidian lists it.
+
+- **Written** when a vault that can be edited is opened: when the file is missing, or when it is an earlier version's text, byte for
+  byte. `WritingGuide.versions` in `packages/vault` has the SHA-256 of every version (`\r\n` counts as `\n`).
+- **Left alone** when its hash isn't known: somebody changed it or wrote their own, or a newer app did. So an older app never puts an older
+  guide back.
+- **Off** (Settings › Vault › Writing Guide, `writingGuide` in `vault.json`): the app's own text is deleted, with the folders that leaves
+  empty. A changed file stays.
+- **Links**: when any part of the path is a link or isn't what it should be, nothing is written or deleted.
+- **Synced** as any file. Added or changed on two devices at once: a text the app doesn't know wins over one it knows, else the later
+  version. Two unknown texts merge as notes do.
+- **Encrypted** as any file. In an encrypted local vault only the app can read it, as with the notes.
 
 ## Trash (`.trash/`)
 

@@ -10,7 +10,7 @@ import '../platform/web_pages.dart';
 import '../services/services.dart';
 import 'git_words.dart';
 
-/// Sign in with GitHub (internal 132), GitHub's device flow: a code, shown and copied; "Open
+/// Connect GitHub (internal 132), GitHub's device flow: a code, shown and copied; "Open
 /// GitHub" opens the page to paste it in, in the browser (internal 1917); the panel waits for
 /// the approval, then saves the account and hands it to [onSignedIn]. Leaving the panel stops the wait. (No PKCE sign-in instead: GitHub's web flow
 /// wants the app's secret even with PKCE, and an app can't keep one; internal 1171.)
@@ -87,9 +87,9 @@ class _GitHubSignInPanelState extends ConsumerState<GitHubSignInPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap * 1.5,
       children: [
-        Text('Enter this code on GitHub to sign in.', style: context.text.mutedSm),
+        Text('Enter this code on GitHub to connect it.', style: context.text.mutedSm),
         if (_error case final error?) ...[
-          ErrorAlert(title: 'You’re not signed in', message: error),
+          ErrorAlert(title: 'GitHub isn’t connected', message: error),
           FButton(
             key: const Key('github-sign-in-again'),
             variant: .outline,

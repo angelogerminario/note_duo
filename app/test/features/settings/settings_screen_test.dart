@@ -193,6 +193,24 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('the writing guide is turned off and on again', (tester) async {
+    final host = await hostWith(_notes);
+    await pumpNoteDuo(tester, host, alphaOpen());
+    final files = host.files['a']!;
+    await press(tester, LogicalKeyboardKey.comma, meta: true);
+    await _tap(tester, 'settings-folders');
+    Future<bool> off() async =>
+        (jsonDecode(utf8.decode(await files.read('.noteduo/vault.json'))) as Map)['writingGuide'] == false;
+    await _tap(tester, 'writing-guide');
+    expect(await off(), isTrue);
+    await _tap(tester, 'writing-guide');
+    expect(await off(), isFalse);
+    expect(await files.read(WritingGuide.path.value), WritingGuide.bytes);
+    await _tap(tester, 'writing-guide');
+    expect(await files.stat(WritingGuide.path.value), isNull);
+    await closeApp(tester);
+  });
+
   testWidgets('a read-only vault shows its folders and writes nothing', (tester) async {
     final host = await hostWith(_notes);
     await pumpNoteDuo(tester, host, MemoryVaultRegistryStore(const VaultList([_picked], 'a')));
@@ -203,6 +221,7 @@ void main() {
     expect(_key('folders-read-only'), findsOneWidget);
     await _tap(tester, 'folder-notes');
     expect(_key('folder-notes-menu'), findsNothing, reason: 'its row does nothing');
+    await _tap(tester, 'writing-guide');
     expect(await host.files['a']!.read('.noteduo/vault.json'), before);
     await closeApp(tester);
   });

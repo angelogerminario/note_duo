@@ -9,8 +9,8 @@ import '../editor/editor.dart';
 import 'study_marks.dart';
 
 /// A card being studied (internal 1371): its section and how it went last time at its top, then
-/// its question, large. [turned], it flips over (internal 1383) to its answer side: the question
-/// small at the top and the answer under it, large, so both can be compared ([answerFirst]: the
+/// its question, large and bold. [turned], it flips over (internal 1383) to its answer side: the question
+/// as bold in the top part, a line, and the answer under it (internal 1954), so both can be compared ([answerFirst]: the
 /// other way round). It fills the room it is given (`StudyPile`), the same on both sides; a long
 /// text scrolls inside it. A tap is [onTap] (turns it); once turned, a swipe answers ([onSwipe]): to
 /// the right Right, to the left Wrong, the card leaving that way.
@@ -48,6 +48,9 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
   late final _flip = AnimationController(vsync: this, duration: StudyCard.flip, value: widget.turned ? 1 : 0);
   late final _flipped = CurvedAnimation(parent: _flip, curve: Curves.easeInOutCubic);
   var _width = 1.0;
+
+  /// How much larger the text is on a card with a lot of room, an iPad's (internal 1954).
+  var _roomy = 1.0;
   var _gone = false;
 
   @override
@@ -95,6 +98,18 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
         .whenComplete(() => widget.onSwipe(right ? StudyAnswer.right : StudyAnswer.wrong));
   }
 
+  /// How large the question's text is, and its part of the answer side.
+  static const _askedScale = 1.3, _askedPart = 0.4;
+
+  /// A part of the answer side, [height] at least, its text clear of the line.
+  Widget _part(double height, Widget child) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: height),
+    child: Padding(
+      padding: EdgeInsets.symmetric(vertical: context.tokens.gap * 1.5),
+      child: child,
+    ),
+  );
+
   /// What last time was: "New card", "Missed last time".
   ({String text, Color? color}) _last(BuildContext context) => switch (widget.record.answers.lastOrNull) {
     null => (text: 'New card', color: null),
@@ -108,21 +123,19 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
     ),
   };
 
-  Widget _side(BuildContext context, String text, double scale, {required bool answer, bool muted = false}) =>
+  Widget _side(BuildContext context, String text, double scale, {required bool answer, bool bold = false}) =>
       text.trim().isEmpty
       ? Text(answer ? 'No answer' : 'No question', style: context.text.mutedSm)
-      : Opacity(
-          opacity: muted ? 0.62 : 1,
-          child: MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * scale)),
-            child: NoteBlocksView(text: text),
+      : MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * scale * _roomy),
           ),
+          child: NoteBlocksView(text: text, weight: bold ? FontWeight.w700 : null, centered: true),
         );
 
-  /// One side of the card: its top row, then [body] in the middle (scrolling when long).
-  Widget _face(BuildContext context, Widget body) {
+  /// One side of the card: its top row, then the body [make] makes for the height left (scrolling
+  /// when long).
+  Widget _face(BuildContext context, Widget Function(double height) make) {
     final gap = context.tokens.gap;
     final card = widget.card;
     final last = _last(context);
@@ -160,7 +173,7 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
                   child: SingleChildScrollView(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minHeight: box.maxHeight),
-                      child: Center(child: body),
+                      child: Center(child: make(box.maxHeight)),
                     ),
                   ),
                 ),
@@ -174,32 +187,36 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final gap = context.tokens.gap;
     final card = widget.card;
     final (asked, told) = widget.answerFirst ? (card.back, card.front) : (card.front, card.back);
     final turned = widget.turned;
     Widget front(BuildContext context) => _face(
       context,
-      KeyedSubtree(
+      (_) => KeyedSubtree(
         key: const Key('study-asked'),
-        child: _side(context, asked, 1.3, answer: widget.answerFirst),
+        child: _side(context, asked, _askedScale, answer: widget.answerFirst, bold: true),
       ),
     );
     Widget back(BuildContext context) => _face(
       context,
-      Column(
+      (height) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: gap * 1.5,
         children: [
-          Center(
-            key: const Key('study-asked'),
-            child: _side(context, asked, 0.95, answer: widget.answerFirst, muted: true),
+          _part(
+            height * _askedPart,
+            Center(
+              key: const Key('study-asked'),
+              child: _side(context, asked, _askedScale, answer: widget.answerFirst, bold: true),
+            ),
           ),
-          const FDivider(),
-          Center(
-            key: const Key('study-told'),
-            child: _side(context, told, 1.25, answer: !widget.answerFirst),
+          const Rule(),
+          _part(
+            height * (1 - _askedPart) - 2,
+            Center(
+              key: const Key('study-told'),
+              child: _side(context, told, 1.2, answer: !widget.answerFirst),
+            ),
           ),
         ],
       ),
@@ -207,6 +224,7 @@ class _StudyCardState extends State<StudyCard> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, box) {
         _width = box.maxWidth;
+        _roomy = box.biggest.shortestSide >= 560 * context.tokens.scaling ? 1.4 : 1;
         return SizedBox.expand(
           child: GestureDetector(
             onHorizontalDragUpdate: turned ? _move : null,

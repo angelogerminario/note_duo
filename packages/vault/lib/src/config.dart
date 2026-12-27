@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'vault_path.dart';
 import 'vault_types.dart';
+import 'writing_guide.dart';
 
 /// `.noteduo/vault.json`: settings that travel with the vault (FILE_FORMATS.md).
 final class VaultConfig {
@@ -13,6 +14,7 @@ final class VaultConfig {
     this.dailyNoteFolder = 'Daily',
     this.dailyNoteFormat = 'YYYY-MM-DD',
     this.scratchpadPath = 'Scratchpad.md',
+    this.writingGuide = true,
     this.extra = const {},
   });
 
@@ -40,12 +42,15 @@ final class VaultConfig {
   /// The note pinned to Home as the scratchpad.
   final String scratchpadPath;
 
+  /// Whether the app keeps its writing guide in the vault ([WritingGuide]). Written only when it is off.
+  final bool writingGuide;
+
   /// Keys this version doesn't know (written by a later app or by hand): kept on save.
   final Map<String, Object?> extra;
 
   static const _known = {
     'formatVersion', 'attachmentFolder', 'drawingFolder', 'newNoteFolder', 'dailyNoteFolder',
-    'dailyNoteFormat', 'scratchpadPath',
+    'dailyNoteFormat', 'scratchpadPath', 'writingGuide',
   };
 
   /// Missing keys take the defaults, so older and hand-edited files still load.
@@ -69,6 +74,7 @@ final class VaultConfig {
       dailyNoteFolder: at('dailyNoteFolder', d.dailyNoteFolder),
       dailyNoteFormat: s('dailyNoteFormat', d.dailyNoteFormat),
       scratchpadPath: at('scratchpadPath', d.scratchpadPath),
+      writingGuide: json['writingGuide'] != false,
       extra: {
         for (final e in json.entries)
           if (!_known.contains(e.key)) e.key: e.value,
@@ -107,9 +113,13 @@ final class VaultConfig {
       dailyNoteFolder: dailyNoteFolder,
       dailyNoteFormat: dailyNoteFormat,
       scratchpadPath: scratchpadPath,
+      writingGuide: writingGuide,
       extra: extra,
     );
   }
+
+  VaultConfig withWritingGuide({required bool on}) =>
+      VaultConfig.fromJson({...toJson(), 'writingGuide': on});
 
   /// The folder a file pasted or dropped into [file] (a note, a canvas) goes to, by
   /// [attachmentFolder]: next to [file] for `./…` (the root's for no file), else from the root.
@@ -153,6 +163,7 @@ final class VaultConfig {
         'formatVersion': formatVersion,
         'newNoteFolder': newNoteFolder,
         'scratchpadPath': scratchpadPath,
+        if (!writingGuide) 'writingGuide': false,
       };
 
   @override

@@ -17,6 +17,7 @@ export 'note_view.dart';
 export 'view/editor_bar.dart' show EditorBar;
 export 'view/editor_names.dart' show EditorName;
 export 'view/embed_bodies.dart';
+export 'view/embed_view.dart' show EmbedCache;
 export 'view/link_host.dart' show FileEmbed, FileEmbedKind;
 export 'view/note_blocks_view.dart' show NoteBlocksView;
 export 'view/note_editor.dart' show NoteEditor, NoteEditorState;

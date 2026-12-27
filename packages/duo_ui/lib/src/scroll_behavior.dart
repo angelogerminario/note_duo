@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show GestureVelocityTrackerBuilder;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FBuildContext;
 
+import 'mac_scrolling.dart';
 import 'motion.dart';
 import 'tokens.dart';
 
-/// How the app's lists scroll: as each platform's own, which Flutter picks (internal 1759). Ours are
-/// only the looks: on a desktop a vertical list shows a thin round scrollbar in the border colour
+/// How the app's lists scroll: as each platform's own, which Flutter picks (internal 1759), the
+/// Mac's with a few repairs ([MacScrollPhysics]). Ours are only the looks: on a desktop a vertical list shows a thin round scrollbar in the border colour
 /// while it scrolls, 7 × the size scale wide; on Android a list stretches at its ends.
 class AppScrollBehavior extends ScrollBehavior {
   const AppScrollBehavior();
@@ -31,6 +33,17 @@ class AppScrollBehavior extends ScrollBehavior {
       speed.clamp(-physics.maxFlingVelocity, physics.maxFlingVelocity),
     );
   }
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => getPlatform(context) == TargetPlatform.macOS
+      ? const MacScrollPhysics(parent: RangeMaintainingScrollPhysics())
+      : super.getScrollPhysics(context);
+
+  @override
+  GestureVelocityTrackerBuilder velocityTrackerBuilder(BuildContext context) =>
+      getPlatform(context) == TargetPlatform.macOS
+      ? (event) => MacVelocityTracker(event.kind)
+      : super.velocityTrackerBuilder(context);
 
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>

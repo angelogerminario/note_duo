@@ -271,7 +271,7 @@ void main() {
     await tester.tap(key('git-setup-github'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('Enter this code on GitHub to sign in.'), findsOneWidget);
+    expect(find.text('Enter this code on GitHub to connect it.'), findsOneWidget);
     signIn.approved.complete(const OAuthTokens(access: 'gho_1'));
     await tester.pumpAndSettle();
 

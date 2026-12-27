@@ -1,7 +1,7 @@
 name: note_duo
 description: "Note Duo — Flutter app (iOS, iPadOS, macOS, Android, Windows, Linux)."
 publish_to: none
-version: 0.1.6+1  # build number is stamped at build time (scripts/build-app.sh)
+version: 0.1.7+1  # build number is stamped at build time (scripts/build-app.sh)
 resolution: workspace
 
 environment:

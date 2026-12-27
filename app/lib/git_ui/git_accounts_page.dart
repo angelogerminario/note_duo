@@ -73,7 +73,7 @@ class _GitAccountsPageState extends ConsumerState<GitAccountsPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap * 2,
           children: [
-            PanelTitle('Sign in with GitHub', onBack: back),
+            PanelTitle('Connect GitHub', onBack: back),
             GitHubSignInPanel(onSignedIn: (_) => back()),
           ],
         );
@@ -95,10 +95,10 @@ class _GitAccountsPageState extends ConsumerState<GitAccountsPage> {
                 footer: [
                   if (store.accounts.isEmpty)
                     canSignIn
-                        ? 'No accounts yet. Sign in with GitHub or add a token to sync private repositories '
+                        ? 'No accounts yet. Connect GitHub or add a token to sync private repositories '
                               'or to upload changes.'
                         : 'No accounts yet. Add a token to sync private repositories or to upload changes.',
-                  'Tokens and sign-ins are kept in ${SystemWords.here.keyStore} and only sent to their host.',
+                  'Tokens and GitHub connections are kept in ${SystemWords.here.keyStore} and only sent to their host.',
                 ].join(' '),
                 children: [
                   for (final account in store.accounts)
@@ -120,7 +120,7 @@ class _GitAccountsPageState extends ConsumerState<GitAccountsPage> {
                   mainAxisSize: .min,
                   prefix: const GitHubMark(),
                   onPress: () => _show(_Side.signIn),
-                  child: const Text('Sign in with GitHub'),
+                  child: const Text('Connect GitHub'),
                 ),
               FButton(
                 key: const Key('git-accounts-add-token'),
@@ -152,14 +152,14 @@ class _AccountCard extends StatelessWidget {
   (String, bool)? _status(DateTime now) {
     if (account.lastFailure != null) {
       return (
-        account.oauth ? 'Refused. Sign in again.' : 'Refused by ${account.host}. Update the token.',
+        account.oauth ? 'Refused. Connect it again.' : 'Refused by ${account.host}. Update the token.',
         true,
       );
     }
-    if (account.isExpired(now)) return (account.oauth ? 'Signed out. Sign in again.' : 'Token expired', true);
+    if (account.isExpired(now)) return (account.oauth ? 'Disconnected. Connect it again.' : 'Token expired', true);
     if (account.tokenExpires case final ends?) {
       return (
-        '${account.oauth ? 'Sign in again by' : 'Token expires'} ${abbreviatedDate(ends.toLocal())}',
+        '${account.oauth ? 'Connect again by' : 'Token expires'} ${abbreviatedDate(ends.toLocal())}',
         false,
       );
     }
@@ -202,7 +202,7 @@ class _AccountCard extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      account.oauth ? '${account.host} · signed in' : account.host,
+                      account.oauth ? '${account.host} · connected' : account.host,
                       style: context.text.mutedXs,
                     ),
                     if (status case (final text, final bad))
@@ -215,8 +215,8 @@ class _AccountCard extends StatelessWidget {
               ),
               iconButton(
                 'git-account-renew-${account.id}',
-                account.oauth ? FLucideIcons.logIn : FLucideIcons.keyRound,
-                account.oauth ? 'Sign In Again' : 'Update the Token',
+                account.oauth ? AppIcons.sync : FLucideIcons.keyRound,
+                account.oauth ? 'Connect Again' : 'Update the Token',
                 onRenew,
               ),
               iconButton('git-account-remove-${account.id}', AppIcons.delete, 'Remove', onRemove, color: colors.destructive),
