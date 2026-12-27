@@ -9,7 +9,7 @@ them through your own Git repo, and it can encrypt them.
 
 ## How to install
 
-**Mac** (macOS 15 or newer): [download it here](https://github.com/angelogerminario/note-duo-releases/releases).
+**Mac** (macOS 15 or newer): [download it here](https://github.com/angelogerminario/note_duo/releases).
 
 **iPhone and iPad** (iOS 27): it works, but it's not in the App Store, so you have to [build it yourself](#building-it).
 
