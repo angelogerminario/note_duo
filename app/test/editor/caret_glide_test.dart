@@ -5,7 +5,9 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/design/design.dart' show Motion;
+import 'package:note_duo/editor/caret_speed.dart';
 import 'package:note_duo/editor/model/text_sel.dart';
+import 'package:note_duo/services/device_preferences.dart';
 import 'package:vault/vault.dart';
 
 import 'caret_place.dart';
@@ -94,6 +96,35 @@ void main() {
           MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: editor),
     ),
   );
+
+  for (final speed in CaretSpeed.values) {
+    editorTest(
+      'the speed ${speed.label}: it is there in ${speed.time.inMilliseconds} ms',
+      _note,
+      (t, h) async {
+        final e = h.editor;
+        await caretAt(t, e, some);
+        await t.pump(const Duration(seconds: 1));
+        final here = caretNow(t)!;
+        e.select(TextSel.collapsed(some + 6));
+        await t.pump();
+        final first = caretNow(t)!;
+        if (speed != CaretSpeed.instant) {
+          expectSameCaret(first, here, 'the first frame');
+          await t.pump(speed.time * 0.6);
+          expect(caretNow(t)!.left, greaterThan(here.left));
+          expect(caretNow(t)!.center.dx, lessThan(e.caretRect(some + 6)!.left - 0.1));
+          await t.pump(speed.time * 0.5);
+        }
+        expect(caretNow(t)!.center.dx, moreOrLessEquals(e.caretRect(some + 6)!.left, epsilon: 0.6));
+      },
+      overrides: [
+        preferencesStoreProvider.overrideWith(
+          (ref) async => MemoryPreferencesStore({'editor.caretSpeed': speed.name}),
+        ),
+      ],
+    );
+  }
 
   editorTest('a scroll takes it along at once, as it glides too', 'a\nb\nc\n${'line\n' * 60}', (t, h) async {
     final e = h.editor;

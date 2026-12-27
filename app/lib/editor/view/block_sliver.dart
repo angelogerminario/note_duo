@@ -1,10 +1,11 @@
-import 'package:duo_ui/duo_ui.dart' show Motion, MotionContext;
+import 'package:duo_ui/duo_ui.dart' show MotionContext;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obsidian_md/obsidian_md.dart' show BlockKind, TableChartPlace;
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../renderers/diagram_sizes.dart';
+import '../caret_speed.dart';
 import '../document/text_buffer.dart';
 import '../model/doc_link_refs.dart';
 import '../model/editor_doc.dart';
@@ -83,7 +84,7 @@ class BlockSliverState extends ConsumerState<BlockSliver> with SingleTickerProvi
   @override
   void initState() {
     super.initState();
-    _glide = AnimationController(vsync: this, duration: Motion.caret, value: 1);
+    _glide = AnimationController(vsync: this, value: 1);
   }
 
   @override
@@ -91,7 +92,14 @@ class BlockSliverState extends ConsumerState<BlockSliver> with SingleTickerProvi
     super.didUpdateWidget(oldWidget);
     if (widget.caretMoves == oldWidget.caretMoves) return;
     // The floating cursor's ghost stands on the text it would land in, at once.
-    widget.ghostCaret || context.reduceMotion ? _glide.value = 1 : _glide.forward(from: 0);
+    final time = ref.read(CaretSpeed.preference.provider).time;
+    if (widget.ghostCaret || context.reduceMotion || time == Duration.zero) {
+      _glide.value = 1;
+    } else {
+      _glide
+        ..duration = time
+        ..forward(from: 0);
+    }
   }
 
   @override
@@ -154,6 +162,7 @@ class BlockSliverState extends ConsumerState<BlockSliver> with SingleTickerProvi
     final charts = source ? const <int, TableChartPlace>{} : doc.charts;
     final hidden = charts.isEmpty ? folded : {...folded, ...doc.underCharts(headIndex)};
     final diagrams = ref.watch(diagramSizesProvider);
+    ref.watch(CaretSpeed.preference.provider); // kept read: a caret move asks for it
     final spacing = BlockSpacing(
       blocks,
       e,

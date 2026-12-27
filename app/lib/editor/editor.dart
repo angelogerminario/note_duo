@@ -3,6 +3,7 @@
 /// (`NoteView`). Layer 1.
 library;
 
+export 'caret_speed.dart';
 export 'deleted_notice.dart';
 export 'document/note_document.dart' show NoteDocument, TextBuffer;
 export 'document/note_document_provider.dart';

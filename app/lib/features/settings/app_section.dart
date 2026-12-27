@@ -2,12 +2,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
+import '../../editor/caret_speed.dart';
 import '../../editor/editor_scope.dart';
 import '../../editor/note_mode.dart';
 import '../../services/services.dart';
 import 'update_card.dart';
 
-/// Settings › Editor: how notes open and how wide their text may grow (device preferences,
+/// Settings › Editor: how notes open, the caret's speed, how wide their text may grow (device preferences,
 /// kept in Application Support, never in a vault).
 class EditorOptions extends ConsumerWidget {
   const EditorOptions({super.key});
@@ -47,6 +48,21 @@ class EditorOptions extends ConsumerWidget {
             ),
           ],
         ),
+      SettingsSection(
+        title: 'Cursor',
+        children: [
+          SettingsChoice<CaretSpeed>(
+            id: 'caret-speed',
+            icon: FLucideIcons.textCursor,
+            title: 'Speed',
+            value: ref.watch(CaretSpeed.preference.provider),
+            values: CaretSpeed.values,
+            label: (s) => s.label,
+            onChanged: (s) =>
+                ref.read(devicePreferencesProvider.notifier).set(CaretSpeed.preference, s).ignore(),
+          ),
+        ],
+      ),
       SettingsSection(
         title: 'Page',
         children: [

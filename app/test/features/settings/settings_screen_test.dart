@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/design/design.dart';
+import 'package:note_duo/editor/caret_speed.dart';
 import 'package:note_duo/editor/editor_scope.dart';
 import 'package:note_duo/editor/view/note_editor.dart';
 import 'package:note_duo/editor/view/note_strip.dart';
@@ -73,7 +74,9 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the page width and the toolbar are kept as device preferences and change an open note', (tester) async {
+  testWidgets('the page width and the toolbar are kept as device preferences and change an open note', (
+    tester,
+  ) async {
     final preferences = MemoryPreferencesStore();
     await pumpNoteDuo(
       tester,
@@ -92,6 +95,10 @@ void main() {
     await _tap(tester, 'editor-toolbar');
     await _tap(tester, 'editor-toolbar-${ToolbarShown.never.index}');
     expect(find.descendant(of: _key('editor-toolbar'), matching: find.text('Never')), findsOneWidget);
+    await _tap(tester, 'caret-speed');
+    await _tap(tester, 'caret-speed-${CaretSpeed.fast.index}');
+    expect(find.descendant(of: _key('caret-speed'), matching: find.text('Fast')), findsOneWidget);
+    expect(preferences.saved?['editor.caretSpeed'], 'fast');
     await _tap(tester, 'page-width');
     await _tap(tester, 'page-width-${PageWidth.large.index}');
     expect(find.descendant(of: _key('page-width'), matching: find.text('Large')), findsOneWidget);
