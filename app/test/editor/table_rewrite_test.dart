@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/editor/model/text_sel.dart';
-import 'package:note_duo/editor/view/line_painters.dart' show CaretPainter;
 
+import 'caret_place.dart';
 import 'support.dart';
 
 const note = 'Top\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n\nEnd\n';
@@ -16,9 +16,6 @@ const note = 'Top\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n\nEnd\n';
 Finder cell(String text) => find.text(text, findRichText: true);
 final rowGrip = find.byKey(const ValueKey('table-row-grip'));
 final columnGrip = find.byKey(const ValueKey('table-column-grip'));
-
-/// The note's caret, wherever it is drawn (a cell draws it with the editor's painter).
-final caret = find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is CaretPainter);
 
 int at(String find, [int plus = 0]) => note.indexOf(find) + plus;
 
@@ -56,7 +53,8 @@ void main() {
     expect(h.editor.ime.attached, isTrue, reason: 'its keyboard');
     expect(h.editor.doc.selection, TextSel.collapsed(at('2', 1)));
     expect(find.byType(Table), findsOneWidget);
-    expect(caret, findsOneWidget);
+    final caret = await drawnCaret(t), two = t.getRect(cell('2'));
+    expect(two.contains(caret.center) && caret.left > two.left, isTrue, reason: 'in its cell, after the 2');
     expect(find.byType(EditableText), findsNothing, reason: 'no field of its own');
   }, platform: TargetPlatform.iOS);
 
@@ -332,7 +330,7 @@ void main() {
     await t.tap(cell('1'));
     await settle(t);
     expect(rowGrip, findsNothing);
-    expect(caret, findsNothing);
+    expect(caretNow(t), isNull);
     expect(find.byType(Table), findsOneWidget);
   }, platform: TargetPlatform.iOS);
 }

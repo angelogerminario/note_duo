@@ -12,7 +12,10 @@ for dir in packages/*/ tool/*/; do
   runner=(dart test)
   grep -q 'sdk: flutter' "$dir/pubspec.yaml" && runner=(flutter test)
   echo "== $name"
-  (cd "$dir" && "${runner[@]}" --reporter failures-only) || failed+=("$name")
+  (cd "$dir" && "${runner[@]}" --reporter failures-only)
+  code=$?
+  # 79: none of its tests are for this system.
+  (( code == 0 || code == 79 )) || failed+=("$name")
 done
 if (( ${#failed[@]} )); then
   echo "FAILED: ${failed[*]}"

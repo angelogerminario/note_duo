@@ -11,8 +11,8 @@ import 'package:note_duo/editor/view/block_frame.dart';
 import 'package:note_duo/editor/view/block_gutter.dart' show BulletDot;
 import 'package:note_duo/editor/view/editor_styles.dart' show ThematicBreak;
 import 'package:note_duo/editor/view/embed_view.dart';
-import 'package:note_duo/editor/view/line_painters.dart' show CaretPainter;
 
+import 'caret_place.dart';
 import 'support.dart';
 
 const quoted = r'''
@@ -120,11 +120,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pump();
     await t.pump();
-    expect(
-      find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is CaretPainter),
-      findsNothing,
-      reason: 'nothing is being edited',
-    );
+    expect(caretNow(t), isNull, reason: 'nothing is being edited');
 
     expect(frames(t, rich('Quote with bold text')), [QuoteBar]);
     expect(

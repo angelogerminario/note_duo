@@ -20,7 +20,8 @@ void main() {
   Future<void> refused(File archive, String words) async {
     await expectLater(unpackUpdate(archive, into), refuses(words));
     expect(into.existsSync(), isFalse);
-    expect(Directory('$temp/a').listSync(recursive: true).map((e) => e.path), [into.parent.path]);
+    final there = Directory('$temp/a').listSync(recursive: true);
+    expect(there.map((e) => e.path.replaceAll(r'\', '/')), [into.parent.path.replaceAll(r'\', '/')]);
   }
 
   test('packed by tar: every file, and its programs can run', () async {

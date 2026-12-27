@@ -93,6 +93,9 @@ final class SelfUpdater {
   // ignore: use_setters_to_change_properties
   void setAutomatic(bool automatic) => _automatic = automatic;
 
+  /// The program that waits for the app's end once a version is ready, for a test to end it.
+  int? get helperPid => _helper?.pid;
+
   void close() {
     _closed = true;
     _soon?.cancel();

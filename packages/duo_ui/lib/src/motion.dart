@@ -9,6 +9,9 @@ abstract final class Motion {
   /// A hover, a press, a pick lighting up, new words: only paint, over what is already so.
   static const light = Duration(milliseconds: 160);
 
+  /// The caret going to its next place: over before the next key.
+  static const caret = Duration(milliseconds: 100);
+
   /// A dialog, a window or a tip coming in with a pointer (`context.appear`).
   static const appear = Duration(milliseconds: 200);
 

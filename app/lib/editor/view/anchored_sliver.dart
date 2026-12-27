@@ -79,9 +79,10 @@ class ScrollAnchor {
   /// [box]'s top on the page: in [sliver], plus where the sliver starts (0 once the note is
   /// scrolled into it).
   static double _top(RenderBox box, RenderSliver sliver) =>
-      box.localToGlobal(Offset.zero, ancestor: sliver).dy + _start(sliver.constraints);
+      box.localToGlobal(Offset.zero, ancestor: sliver).dy + startOf(sliver.constraints);
 
-  static double _start(SliverConstraints c) => c.viewportMainAxisExtent - c.remainingPaintExtent;
+  /// How far down the page [c]'s sliver starts.
+  static double startOf(SliverConstraints c) => c.viewportMainAxisExtent - c.remainingPaintExtent;
 }
 
 class AnchoredSliver extends SingleChildRenderObjectWidget {
@@ -117,7 +118,7 @@ class RenderAnchoredSliver extends RenderProxySliver {
   bool _correct(double? by) {
     if (by == null) return false;
     final c = constraints;
-    final scrolled = c.scrollOffset + c.precedingScrollExtent - ScrollAnchor._start(c);
+    final scrolled = c.scrollOffset + c.precedingScrollExtent - ScrollAnchor.startOf(c);
     final correction = math.max(by, -scrolled);
     if (correction.abs() < 0.5) return false;
     geometry = SliverGeometry(scrollOffsetCorrection: correction);

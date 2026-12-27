@@ -39,10 +39,16 @@ class BlockSpace {
 /// The page's vertical rhythm, from the sizes in [EditorStyles]: an empty line is lower than a line
 /// of text, lower still between a heading and what it opens; a card or a heading typed right
 /// against a line has the room an empty line would give it, so there is the same gap around every
-/// card. Nothing depends on the caret: no line moves as it comes in.
+/// card. No line moves as the caret comes in; only the empty line being [written] is a line of text.
 class BlockSpacing {
-  BlockSpacing(this.blocks, this.styles, TextScaler scaler, {required this.hidden, required this.cards})
-    : _blank = styles.blankLine(scaler);
+  BlockSpacing(
+    this.blocks,
+    this.styles,
+    TextScaler scaler, {
+    required this.hidden,
+    required this.cards,
+    this.written,
+  }) : _blank = styles.blankLine(scaler);
 
   final List<EditorBlock> blocks;
   final EditorStyles styles;
@@ -50,24 +56,22 @@ class BlockSpacing {
   /// The blocks not drawn (folded, under a chart), and those on callouts' cards.
   final Set<int> hidden;
   final Map<int, CalloutLevels> cards;
+
+  /// The block being written: an edit left the caret in it.
+  final int? written;
   final double _blank;
 
   BlockSpace of(int i) {
     final b = blocks[i].block;
     final above = _next(i, -1);
-    if (b.kind == BlockKind.blank) {
-      final below = _next(i, 1);
-      final opens =
-          above != null &&
-          blocks[above].kind == BlockKind.heading &&
-          below != null &&
-          blocks[below].kind != BlockKind.blank;
+    if (_empty(i)) {
+      final opens = above != null && blocks[above].kind == BlockKind.heading && !_empty(_next(i, 1)!);
       return BlockSpace(line: opens ? EditorStyles.blankUnderHeading : EditorStyles.blank);
     }
     // An empty line inside a quote or a callout (a quote's last one is being written).
     if (b.kind == BlockKind.quote && blocks[i].fieldText.trim().isEmpty) {
       final below = _next(i, 1);
-      final inside = below != null && blocks[below].block.quoteLevel >= b.quoteLevel;
+      final inside = i != written && below != null && blocks[below].block.quoteLevel >= b.quoteLevel;
       return inside ? const BlockSpace(line: EditorStyles.blank) : BlockSpace(above: _over(i, above));
     }
     return BlockSpace(
@@ -82,17 +86,19 @@ class BlockSpacing {
     );
   }
 
+  /// Whether [i] is drawn as an empty line. The one being [written] and the note's last, where it goes
+  /// on, are lines of text already: nothing moves with their first letter (internal 2062).
+  bool _empty(int i) => blocks[i].kind == BlockKind.blank && i != written && _next(i, 1) != null;
+
   /// What stands for an empty line between [i] and the block [above] it, where neither is one and
   /// a card or a heading needs it.
   double _over(int i, int? above) {
     if (above == null) return 0;
     final a = blocks[above].block, b = blocks[i].block;
-    if (_bare(a) || a.quoteLevel > 0 && b.quoteLevel > 0) return 0;
+    if (_empty(above) || a.kind == BlockKind.rule || a.quoteLevel > 0 && b.quoteLevel > 0) return 0;
     final heading = b.kind == BlockKind.heading && a.kind != BlockKind.heading;
     return heading || _card(above, bottom: true) || _card(i, bottom: false) ? _blank : 0;
   }
-
-  static bool _bare(SourceBlock b) => b.kind == BlockKind.blank || b.kind == BlockKind.rule;
 
   /// Whether the block's [bottom] (or top) edge is a card's.
   bool _card(int i, {required bool bottom}) {

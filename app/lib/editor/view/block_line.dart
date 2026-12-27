@@ -14,6 +14,7 @@ import 'block_gutter.dart';
 import 'block_indent.dart';
 import 'block_spacing.dart';
 import 'callout_view.dart';
+import 'caret_layer.dart';
 import 'editor_styles.dart';
 import 'element_menu.dart';
 import 'line_host.dart';
@@ -37,7 +38,6 @@ class BlockLine extends StatefulWidget {
     required this.block,
     required this.active,
     required this.selection,
-    required this.caret,
     required this.composing,
     required this.host,
     required this.indent,
@@ -49,7 +49,6 @@ class BlockLine extends StatefulWidget {
     this.preview = false,
     this.startLink,
     this.endLink,
-    this.ghostCaret = false,
     this.folded,
     this.propertiesOpen = false,
     this.callout,
@@ -62,9 +61,6 @@ class BlockLine extends StatefulWidget {
   final EditorBlock block;
   final bool active;
   final FieldRange? selection;
-
-  /// Field offset of the caret, in the active block only.
-  final int? caret;
 
   /// The block's cells when it is a table drawn as a grid (internal EDITOR §6): the caret goes
   /// through them.
@@ -96,9 +92,6 @@ class BlockLine extends StatefulWidget {
 
   /// Anchors of the selection handles, on the blocks holding the selection's ends.
   final LayerLink? startLink, endLink;
-
-  /// While the floating cursor moves, the real caret is drawn dim and doesn't blink.
-  final bool ghostCaret;
 
   /// A foldable callout header's state (its chevron); null for other blocks.
   final bool? folded;
@@ -132,9 +125,7 @@ class BlockLine extends StatefulWidget {
         identical(other.host, host) &&
         other.active == active &&
         other.preview == preview &&
-        other.caret == caret &&
         other.head == head &&
-        other.ghostCaret == ghostCaret &&
         other.selection == selection &&
         other.composing == composing &&
         other.indent == indent &&
@@ -180,6 +171,19 @@ class BlockLineState extends State<BlockLine> implements PaintedLine {
       widget.host.unregister(oldWidget.block.id, this);
       widget.host.register(widget.block.id, this);
     }
+  }
+
+  // Out of the page before the frame is painted: nothing asks where it is any more.
+  @override
+  void deactivate() {
+    widget.host.unregister(widget.block.id, this);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.host.register(widget.block.id, this);
   }
 
   @override
@@ -277,6 +281,14 @@ class BlockLineState extends State<BlockLine> implements PaintedLine {
     final o = p.getOffsetForCaret(position, Rect.zero);
     final h = p.getFullHeightForCaret(position);
     return MatrixUtils.transformRect(p.getTransformTo(null), Rect.fromLTWH(o.dx, o.dy, 2, h));
+  }
+
+  /// Where the page draws the caret at a note offset in this block, [width] wide ([CaretLayer]).
+  CaretPlace? caretPlace(int offset, {required double width, double? height}) {
+    final b = block;
+    if (widget.grid != null) return table?.caretPlace(offset - b.start, width: width);
+    final field = (offset - b.contentStart).clamp(0, b.fieldText.length);
+    return caretPlaceIn(this, field, width: width, height: height);
   }
 
   /// The ends of the line [offset] is on as laid out (a wrapped paragraph has many), in note offsets.
@@ -436,27 +448,19 @@ class BlockLineState extends State<BlockLine> implements PaintedLine {
       hovered: _hovered,
     );
     final selection = widget.selection;
-    final caret = widget.caret;
     final found = widget.found;
     final comment = !widget.active && isWholeComment(widget.block.block);
     final text = CustomPaint(
       painter: selection == null ? null : SelectionPainter(this, selection, e.selection),
-      foregroundPainter: caret == null
-          ? null
-          : CaretPainter(
-              this,
-              caret,
-              widget.ghostCaret ? const AlwaysStoppedAnimation(true) : widget.host.caretVisible,
-              widget.ghostCaret ? e.dim : e.accent,
-              width: e.caretWidth,
-              least: e.blankLine(scaler),
-            ),
       child: MarkedText(
         marks: shown.marks,
         looks: e.marks,
         child: Text.rich(
           shown.span,
           key: _paragraphKey,
+          // Its lines' height in the text's own style too: a paragraph measures its caret again only
+          // when that changes, not for a new strut (internal 2060).
+          style: style,
           textScaler: scaler,
           maxLines: comment ? 1 : null,
           overflow: comment ? TextOverflow.ellipsis : null,
@@ -486,7 +490,6 @@ class BlockLineState extends State<BlockLine> implements PaintedLine {
       chartable: widget.chartable,
       charted: widget.chart != null,
       head: widget.head == null ? null : widget.head! + shift,
-      caret: widget.caret == null ? null : widget.caret! + shift,
       selection: range(widget.selection),
       composing: range(widget.composing),
       found: found == null || shift == 0
@@ -496,8 +499,7 @@ class BlockLineState extends State<BlockLine> implements PaintedLine {
               current: found.current,
               pop: found.pop,
             ),
-      caretVisible: widget.ghostCaret ? const AlwaysStoppedAnimation(true) : widget.host.caretVisible,
-      ghostCaret: widget.ghostCaret,
+      caretVisible: widget.host.caretVisible,
       refs: widget.refs,
       footnotes: widget.footnotes,
       missing: widget.host.isMissing,

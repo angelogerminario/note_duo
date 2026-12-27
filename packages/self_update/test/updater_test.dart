@@ -54,8 +54,9 @@ void main() {
     final reports = <UpdaterReport>[];
     updater.reports.listen(reports.add);
     updater.start(automatic: automatic);
-    addTearDown(() async {
-      await updater.stay();
+    addTearDown(() {
+      // It waits for the end of this whole run, and Windows keeps its folder as long.
+      if (updater.helperPid case final pid?) Process.killPid(pid);
       updater.close();
     });
     return (updater, reports);

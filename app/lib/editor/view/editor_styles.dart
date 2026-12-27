@@ -141,8 +141,11 @@ class EditorStyles {
 
   /// The height of one line in [style] (the gutter's widgets centre on the first line):
   /// rounded to the pixel, as the text engine lays each line out (18 × 1.6 is 29, not 28.8).
-  double lineHeight(TextStyle style, TextScaler scaler) =>
-      (scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.6)).roundToDouble();
+  double lineHeight(TextStyle style, TextScaler scaler) => textLine(style, scaler).roundToDouble();
+
+  /// The same not rounded, as high as the caret is in it.
+  double textLine(TextStyle style, TextScaler scaler) =>
+      scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.6);
 }
 
 /// A `---` away from the caret: a 1 px line in the border colour across the column, centred in

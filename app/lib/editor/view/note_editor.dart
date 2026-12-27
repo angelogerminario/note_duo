@@ -129,6 +129,12 @@ class NoteEditorState extends State<NoteEditor>
   late EditorStyles _styles;
   DuoTokens? _tokens; // what they are from
   Timer? _blink;
+
+  /// How often the caret was put somewhere: it glides there from where it was (`EditorCaret.moves`).
+  int _caretMoves = 0;
+
+  /// The block the last edit left the caret in, until it leaves it (`BlockSpacing.written`).
+  int? _written;
   double _lastInsets = 0;
 
   /// Whether the note was on the focused side of two at the last look ([ActiveSide]).
@@ -277,6 +283,9 @@ class NoteEditorState extends State<NoteEditor>
   void unregister(int id, BlockLineState state) => _sight.unregister(id, state);
 
   @override
+  BlockLineState? line(int id) => _sight.line(id);
+
+  @override
   void laidOut(int id, double width, double height) => document.extents.record(id, width, height);
 
   @override
@@ -309,6 +318,7 @@ class NoteEditorState extends State<NoteEditor>
       chrome.hideMenu();
       chrome.hideMagnifier();
       _blink?.cancel();
+      _written = null;
     }
     setState(() {});
   }
@@ -355,6 +365,7 @@ class NoteEditorState extends State<NoteEditor>
 
   @override
   void restartBlink() {
+    _caretMoves++;
     _blink?.cancel();
     _caretVisible.value = true;
     _blink = Timer.periodic(_blinkPeriod, (_) => _caretVisible.value = !_caretVisible.value);
@@ -368,6 +379,7 @@ class NoteEditorState extends State<NoteEditor>
     if (!keepGoal) commands.forgetGoal();
     document.select(selection);
     final newBlock = doc.blockAt(doc.selection.head);
+    if (newBlock.id != _written) _written = null;
     if (pin && newBlock.id != oldBlock) _sight.pin(newBlock.id);
     restartBlink();
     if (reveal) _afterLayout(_reveal);
@@ -375,6 +387,7 @@ class NoteEditorState extends State<NoteEditor>
 
   @override
   void edited() {
+    _written = doc.blockAt(doc.selection.head).id;
     commands.forgetGoal();
     restartBlink();
     _afterLayout(_reveal);
@@ -664,6 +677,8 @@ class NoteEditorState extends State<NoteEditor>
                         tint: _tint,
                         found: widget.find == null ? null : blockFound,
                         ghostCaret: _floating.active,
+                        caretMoves: _caretMoves,
+                        written: _written,
                         composing: ime.composingRange,
                         startLink: chrome.startLink,
                         endLink: chrome.endLink,

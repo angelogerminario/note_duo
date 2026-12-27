@@ -82,7 +82,6 @@ class _PreviewLinesState extends ConsumerState<PreviewLines> {
             block: blocks[i],
             active: false,
             selection: null,
-            caret: null,
             composing: null,
             host: _host,
             grid: _doc.tableOf(blocks[i]),
@@ -130,6 +129,8 @@ class _LookHost implements LineHost {
   void register(int id, BlockLineState state) {}
   @override
   void unregister(int id, BlockLineState state) {}
+  @override
+  BlockLineState? line(int id) => null;
   @override
   void laidOut(int id, double width, double height) {}
 

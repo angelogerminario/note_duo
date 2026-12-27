@@ -5,6 +5,7 @@ import 'package:obsidian_md/obsidian_md.dart';
 
 import '../model/editor_link.dart';
 import 'block_display.dart';
+import 'caret_layer.dart';
 import 'editor_styles.dart';
 import 'inline_display.dart' show MissingLink;
 import 'link_hits.dart';
@@ -44,12 +45,10 @@ class TableView extends StatefulWidget {
     this.chartable = false,
     this.charted = false,
     this.head,
-    this.caret,
     this.selection,
     this.composing,
     this.found,
     this.caretVisible = const AlwaysStoppedAnimation(true),
-    this.ghostCaret = false,
     this.refs,
     this.footnotes,
     this.missing,
@@ -69,18 +68,12 @@ class TableView extends StatefulWidget {
   /// the table: its cell shows its markers, its row and column their grips.
   final int? head;
 
-  /// The caret drawn, in the block's source.
-  final int? caret;
-
   /// The selection and the IME's composing range, in the block's source.
   final SourceRange? selection, composing;
 
   /// The page's find's matches in the block (its source's offsets).
   final BlockFound? found;
   final ValueListenable<bool> caretVisible;
-
-  /// The floating cursor is out: the caret is drawn dim.
-  final bool ghostCaret;
 
   /// The note's link reference definitions, for its cells' `[text][label]`; null: none.
   final LinkRefs? refs;
@@ -192,6 +185,13 @@ class TableViewState extends State<TableView> with TableGrips {
     return _line(c).caretRect((offset - c.text.start).clamp(0, c.text.length));
   }
 
+  /// Where the page draws the caret at [offset] (the block's source), [width] wide ([CaretLayer]).
+  CaretPlace? caretPlace(int offset, {required double width}) {
+    final c = table.cellAt(offset) ?? table.cellAt(table.snap(offset));
+    if (c == null) return null;
+    return caretPlaceIn(_line(c), (offset - c.text.start).clamp(0, c.text.length), width: width, clip: frame);
+  }
+
   /// The ends of the line [offset] (the block's source) is on in its cell, as laid out.
   (int, int)? laidLine(int offset) {
     final c = table.cellAt(offset);
@@ -296,7 +296,7 @@ class TableViewState extends State<TableView> with TableGrips {
 
   /// The caret's cell and where it is in its text, to follow a row or a column moved.
   ({int row, int column, int at})? _caretPlace() {
-    final head = widget.caret ?? widget.head;
+    final head = widget.head;
     final c = head == null ? null : table.cellAt(head);
     return c == null ? null : (row: c.row, column: c.column, at: head! - c.text.start);
   }
@@ -382,7 +382,6 @@ class TableViewState extends State<TableView> with TableGrips {
     final marks = cellMarks(
       cell,
       head: widget.head,
-      caret: widget.caret,
       selection: whole ? null : s,
       composing: widget.composing,
       found: widget.found,
@@ -402,8 +401,6 @@ class TableViewState extends State<TableView> with TableGrips {
         },
         styles: e,
         scaler: scaler,
-        caretVisible: widget.caretVisible,
-        ghostCaret: widget.ghostCaret,
         refs: widget.refs,
         footnote: switch (widget.footnotes) {
           final notes? => (mark) => notes.of(table.edits.block, mark, t.start),

@@ -1,6 +1,3 @@
-import 'dart:math' as math;
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import 'block_display.dart';
@@ -88,42 +85,6 @@ class FoundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FoundPainter old) => true;
-}
-
-/// The caret, blinking with [visible].
-class CaretPainter extends CustomPainter {
-  CaretPainter(this.line, this.caret, this.visible, this.color, {required this.width, this.least = 0})
-    : super(repaint: visible);
-
-  final PaintedLine line;
-  final int caret;
-  final ValueListenable<bool> visible;
-  final Color color;
-  final double width;
-
-  /// The least height it is drawn at, over and under a lower line (an empty one's).
-  final double least;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (!visible.value) return;
-    final p = line.paragraph;
-    final display = line.display;
-    if (p == null || display == null) return;
-    final position = TextPosition(offset: display.toDisplay(caret));
-    final o = p.getOffsetForCaret(position, Rect.zero);
-    final full = p.getFullHeightForCaret(position), h = math.max(full, least);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(o.dx - width / 2, o.dy - (h - full) / 2, width, h),
-        Radius.circular(width / 2),
-      ),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(CaretPainter old) => true;
 }
 
 /// The ends of the line the caret at [offset] is on as [line] laid it out, in the text's offsets (at

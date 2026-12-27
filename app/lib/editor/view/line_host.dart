@@ -26,6 +26,9 @@ abstract interface class LineHost implements GutterHost {
   void register(int id, BlockLineState state);
   void unregister(int id, BlockLineState state);
 
+  /// The line block [id] is drawn by; null while it isn't built.
+  BlockLineState? line(int id);
+
   /// Block [id] was laid out [height] high at [width].
   void laidOut(int id, double width, double height);
 

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obsidian_md/obsidian_md.dart';
@@ -57,20 +56,13 @@ final class TableCellLine implements PaintedLine {
 /// What a cell shows of the editor's state, in its text's offsets: the caret, whether it is the
 /// caret's cell (its Markdown markers shown, dimmed), the selection's part in it, the IME's
 /// composing range, the page's find's matches.
-typedef CellMarks = ({
-  int? caret,
-  bool active,
-  FieldRange? selection,
-  FieldRange? composing,
-  BlockFound? found,
-});
+typedef CellMarks = ({bool active, FieldRange? selection, FieldRange? composing, BlockFound? found});
 
 /// [cell]'s marks from the editor's state in the table's source ([selection] and [composing]
 /// as ranges, [found] the find's matches in the block).
 CellMarks cellMarks(
   PipeTableCell cell, {
   int? head,
-  int? caret,
   SourceRange? selection,
   SourceRange? composing,
   BlockFound? found,
@@ -95,7 +87,6 @@ CellMarks cellMarks(
     if (ranges.isNotEmpty) matches = (ranges: ranges, current: current, pop: found.pop);
   }
   return (
-    caret: caret != null && t.touches(caret) ? caret - t.start : null,
     active: head != null && t.touches(head),
     selection: selection == null || selection.isEmpty ? null : part(selection.start, selection.end),
     composing: composing == null ? null : part(composing.start, composing.end),
@@ -115,8 +106,6 @@ Widget tableCellText(
   required TextAlign align,
   required EditorStyles styles,
   required TextScaler scaler,
-  required ValueListenable<bool> caretVisible,
-  bool ghostCaret = false,
   LinkRefs? refs,
   Footnote? Function(InlineNode mark)? footnote,
   MissingLink? missing,
@@ -141,24 +130,16 @@ Widget tableCellText(
   }
 
   final display = line.display = drawn(active: marks.active, composing: marks.composing);
-  final caret = marks.caret, selection = marks.selection, found = marks.found;
+  final selection = marks.selection, found = marks.found;
   Widget paragraph = CustomPaint(
     painter: selection == null ? null : SelectionPainter(line, selection, e.selection),
-    foregroundPainter: caret == null
-        ? null
-        : CaretPainter(
-            line,
-            caret,
-            ghostCaret ? const AlwaysStoppedAnimation(true) : caretVisible,
-            ghostCaret ? e.dim : e.accent,
-            width: e.caretWidth,
-          ),
     child: MarkedText(
       marks: display.marks,
       looks: e.marks,
       child: Text.rich(
         display.span,
         key: line.key,
+        style: style, // as a line's (internal 2060)
         textAlign: align,
         textScaler: scaler,
         strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),

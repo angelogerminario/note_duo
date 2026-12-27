@@ -101,7 +101,7 @@ final class IoTestVault extends TestVault {
   Future<void> externalMove(String from, String to) => File(abs(from)).rename(abs(to));
   @override
   Future<List<String>> rawNames(String folder) async => [
-        await for (final e in Directory(abs(folder)).list()) e.path.substring(e.path.lastIndexOf('/') + 1),
+        await for (final e in Directory(abs(folder)).list()) e.path.split(RegExp(r'[/\\]')).last,
       ];
   @override
   Future<void> dispose() async {

@@ -1,3 +1,4 @@
+import 'package:duo_ui/duo_ui.dart' show Motion, MotionContext;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obsidian_md/obsidian_md.dart' show BlockKind, TableChartPlace;
@@ -16,6 +17,7 @@ import 'block_indent.dart';
 import 'block_line.dart';
 import 'block_spacing.dart';
 import 'callout_view.dart';
+import 'caret_layer.dart';
 import 'incoming_tint.dart';
 
 /// The note's blocks as one lazy list (internal EDITOR §2): only those near the screen are built,
@@ -29,6 +31,8 @@ class BlockSliver extends ConsumerStatefulWidget {
     required this.host,
     required this.focused,
     required this.ghostCaret,
+    this.caretMoves = 0,
+    this.written,
     this.composing,
     this.startLink,
     this.endLink,
@@ -46,6 +50,12 @@ class BlockSliver extends ConsumerStatefulWidget {
 
   /// The floating cursor is out: the real caret is drawn dim.
   final bool ghostCaret;
+
+  /// How often the caret was put somewhere ([EditorCaret.moves]).
+  final int caretMoves;
+
+  /// The block the last edit left the caret in, until it leaves it ([BlockSpacing.written]).
+  final int? written;
 
   /// What the IME is composing, in note offsets.
   final TextSel? composing;
@@ -66,7 +76,30 @@ class BlockSliver extends ConsumerStatefulWidget {
   ConsumerState<BlockSliver> createState() => BlockSliverState();
 }
 
-class BlockSliverState extends ConsumerState<BlockSliver> {
+class BlockSliverState extends ConsumerState<BlockSliver> with SingleTickerProviderStateMixin {
+  final _layer = GlobalKey();
+  late final AnimationController _glide;
+
+  @override
+  void initState() {
+    super.initState();
+    _glide = AnimationController(vsync: this, duration: Motion.caret, value: 1);
+  }
+
+  @override
+  void didUpdateWidget(BlockSliver oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.caretMoves == oldWidget.caretMoves) return;
+    // The floating cursor's ghost stands on the text it would land in, at once.
+    widget.ghostCaret || context.reduceMotion ? _glide.value = 1 : _glide.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _glide.dispose();
+    super.dispose();
+  }
+
   /// The lines last built, by block: one that would draw the same is given again as it is, and Flutter
   /// leaves it alone. So a caret move builds the lines it leaves and comes to, a key its own.
   final _lines = <int, BlockLine>{};
@@ -121,8 +154,15 @@ class BlockSliverState extends ConsumerState<BlockSliver> {
     final charts = source ? const <int, TableChartPlace>{} : doc.charts;
     final hidden = charts.isEmpty ? folded : {...folded, ...doc.underCharts(headIndex)};
     final diagrams = ref.watch(diagramSizesProvider);
-    final spacing = BlockSpacing(blocks, e, scaler, hidden: hidden, cards: cards);
-    return SuperSliverList(
+    final spacing = BlockSpacing(
+      blocks,
+      e,
+      scaler,
+      hidden: hidden,
+      cards: cards,
+      written: focused && doc.blocks[headIndex].id == widget.written ? headIndex : null,
+    );
+    final sliver = SuperSliverList(
       listController: list,
       // Measured heights where known, else estimates that match them for unwrapped lines.
       extentEstimation: (i, width) => i == null
@@ -167,8 +207,6 @@ class BlockSliverState extends ConsumerState<BlockSliver> {
                 head: here && grid != null ? s.head - b.contentStart : null,
                 preview: active && !source,
                 selection: s.isCollapsed ? null : fieldRangeIn(b, s.start, s.end),
-                caret: here && showCaret ? s.head - b.contentStart : null,
-                ghostCaret: ghostCaret,
                 composing: here && c != null ? fieldRangeIn(b, c.start, c.end) : null,
                 host: host,
                 indent: indent(i),
@@ -188,6 +226,32 @@ class BlockSliverState extends ConsumerState<BlockSliver> {
         },
         childCount: blocks.length,
         findChildIndexCallback: (key) => indexById[(key as ValueKey<int>).value],
+      ),
+    );
+    final at = showCaret ? blocks[headIndex] : null;
+    // A wide table scrolled sideways takes the caret along.
+    return NotificationListener<ScrollNotification>(
+      onNotification: (_) {
+        _layer.currentContext?.findRenderObject()?.markNeedsPaint();
+        return false;
+      },
+      child: CaretLayer(
+        key: _layer,
+        glide: _glide,
+        caret: at == null
+            ? null
+            : EditorCaret(
+                line: () => host.line(at.id),
+                offset: s.head,
+                width: e.caretWidth,
+                height: spacing.of(headIndex).line == 1
+                    ? null
+                    : e.textLine(blockStyle(at.block, e, active: true), scaler),
+                color: ghostCaret ? e.dim : e.accent,
+                visible: ghostCaret ? const AlwaysStoppedAnimation(true) : host.caretVisible,
+                moves: widget.caretMoves,
+              ),
+        sliver: sliver,
       ),
     );
   }

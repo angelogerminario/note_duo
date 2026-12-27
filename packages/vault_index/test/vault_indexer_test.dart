@@ -21,14 +21,15 @@ final class Fixture {
   final Directory? _dir;
   final Vault vault;
   late final VaultIndexer indexer;
+  int _writes = 0;
 
   Future<void> write(String path, String text) async {
     final slash = path.lastIndexOf('/');
     if (slash > 0) await fs.createFolder(path.substring(0, slash));
     await fs.write(path, Uint8List.fromList(utf8.encode(text)));
-    // Coarse file systems: make sure the date moves.
+    // Windows keeps whole seconds: every write is given a later date than the one before.
     if (_dir case final dir?) {
-      File('${dir.path}/$path').setLastModifiedSync(DateTime.now().add(const Duration(seconds: 10)));
+      File('${dir.path}/$path').setLastModifiedSync(DateTime.now().add(Duration(seconds: 10 * ++_writes)));
     }
   }
 
