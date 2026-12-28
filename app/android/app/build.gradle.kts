@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The app's own key, which every version has to be signed with: its .properties file, outside git, by its path
+// in ANDROID_KEY (scripts/android-key.sh makes both). Without it a release build stops, or takes this computer's
+// debug key where ANDROID_DEBUG_KEY=1 asks for it: such an app is only for trying, no version updates it.
+val keyFile = System.getenv("ANDROID_KEY")?.takeIf { it.isNotEmpty() }?.let { File(it) }
+val key = keyFile?.let { file ->
+    if (!file.isFile) throw GradleException("ANDROID_KEY: there is no file at $file")
+    Properties().apply { file.inputStream().use { load(it) } }
+}
+fun keyValue(name: String): String =
+    key?.getProperty(name)?.takeIf { it.isNotEmpty() } ?: throw GradleException("ANDROID_KEY: $keyFile has no $name")
 
 android {
     namespace = "com.angelogerminario.noteduo"
@@ -32,12 +45,44 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (key != null) {
+            create("release") {
+                // Beside the .properties file, or a whole path.
+                storeFile = keyFile!!.absoluteFile.parentFile.resolve(keyValue("storeFile"))
+                storePassword = keyValue("storePassword")
+                keyAlias = keyValue("keyAlias")
+                keyPassword = keyValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // The debug key of the computer that builds it (~/.android/debug.keystore): fine by hand, not for
-            // Google Play, which needs a key of the app's own (internal PLATFORMS).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                key != null -> signingConfigs.getByName("release")
+                System.getenv("ANDROID_DEBUG_KEY") == "1" -> signingConfigs.getByName("debug")
+                else -> null
+            }
         }
+    }
+}
+
+// Only for phones with a 64-bit ARM processor, what is built and tried. A library that comes for others too would
+// let the app be installed there, without the rest of it.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+    }
+}
+
+// Not an unsigned app, which only fails once it is on a phone. Said before anything is built.
+gradle.taskGraph.whenReady {
+    val release = allTasks.any { it.project == project && (it.name == "assembleRelease" || it.name == "bundleRelease") }
+    if (release && key == null && System.getenv("ANDROID_DEBUG_KEY") != "1") {
+        throw GradleException(
+            "No signing key: set ANDROID_KEY (scripts/android-key.sh), or ANDROID_DEBUG_KEY=1 to only try the app.",
+        )
     }
 }
 

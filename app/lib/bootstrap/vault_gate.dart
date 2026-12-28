@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/design.dart';
+import '../features/setup/setup_flow.dart';
 import '../features/vaults/vault_switcher.dart';
 import '../features/vaults/welcome_page.dart';
 import '../git_ui/key_entry.dart';
@@ -17,9 +18,9 @@ import 'update_notice.dart';
 import 'vault_lock_guard.dart';
 
 /// What the app shows for the open vault: a spinner while it opens, the first-launch choice
-/// when there is no vault yet, its colour to pick when it was just added without a look, the failure with the other vaults when it can't be opened, and
-/// the key when it is encrypted and the key isn't on this device, and the vault's home when it
-/// is open. A switch to another vault rebuilds everything under it.
+/// when there is no vault yet, its colour to pick when it was just added without a look, the first
+/// setup after the first vault ([SetupFlow]), the failure with the other vaults when it can't be opened,
+/// and the key when it is encrypted and the key isn't on this device, and the vault's home when it is open. A switch to another vault rebuilds everything under it.
 class VaultGate extends ConsumerWidget {
   const VaultGate({super.key});
 
@@ -34,6 +35,10 @@ class VaultGate extends ConsumerWidget {
           child: VaultColorPage(key: ValueKey(session.record.id), vault: session.record),
         ),
         null => const StatusBarAxis(child: _OpeningScreen()),
+        false when ref.watch(firstSetupProvider) != null => _Welcome(
+          settings: false,
+          child: SetupFlow(key: ValueKey(session.record.id), vault: session),
+        ),
         false => VaultLockGuard(
           child: UpdateNotice(
             child: WorkspaceScreen(key: ValueKey(session), session: session),
@@ -74,11 +79,12 @@ class _BareHeader extends StatelessWidget {
   );
 }
 
-/// A page with a picture ([FirstLaunch], [VaultColorPage]) and Settings on the band's line over it; on
-/// the Mac, the menu bar with the app's menu.
+/// A page with a picture ([FirstLaunch], [VaultColorPage], [SetupFlow]) and Settings on the band's line
+/// over it (not over the setup, which is a part of them); on the Mac, the menu bar with the app's menu.
 class _Welcome extends StatelessWidget {
-  const _Welcome({required this.child});
+  const _Welcome({this.settings = true, required this.child});
 
+  final bool settings;
   final Widget child;
 
   @override
@@ -88,7 +94,7 @@ class _Welcome extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(child: child),
-          const Positioned(top: 0, left: 0, right: 0, child: _BareHeader()),
+          if (settings) const Positioned(top: 0, left: 0, right: 0, child: _BareHeader()),
         ],
       ),
     ),

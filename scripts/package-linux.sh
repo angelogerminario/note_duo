@@ -69,7 +69,7 @@ Section: editors
 Priority: optional
 Depends: $depends
 Recommends: gnome-keyring | kwalletmanager, xdg-desktop-portal-gtk | xdg-desktop-portal-backend, xdg-user-dirs, xdg-utils, gstreamer1.0-plugins-good, gstreamer1.0-libav, pulseaudio-utils, ffmpeg
-Description: Notes, canvases, to-dos and a calendar in a folder of Markdown files
+Description: Notes, canvases, to-dos and a calendar in a folder of Markdown files (experimental)
 CONTROL
 chmod -R u=rwX,go=rX "$root"
 dpkg-deb --root-owner-group --build "$root" "$out/$name.deb"

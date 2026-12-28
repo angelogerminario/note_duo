@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:note_duo/bootstrap/note_duo_app.dart';
 import 'package:note_duo/design/design.dart' show FloatingNavBar;
+import 'package:note_duo/features/setup/setup_flow.dart';
 import 'package:note_duo/platform/notifications.dart';
-import 'package:note_duo/services/generated_notes.dart';
+import 'package:note_duo/services/services.dart';
 import 'package:note_duo/services/test_vault.dart';
+import 'package:note_duo/shell/workspace_screen.dart';
 import 'package:planner/planner.dart' show dayOnly;
 
 /// No notifications in the flows: the system's question would come up over the app.
@@ -75,6 +78,25 @@ Future<void> createMockVault(WidgetTester tester) async {
   await pumpUntil(tester, find.byKey(const Key('vault-create')));
   await tester.pumpAndSettle();
   await tapVisible(tester, find.byKey(const Key('vault-create')));
+  await passSetup(tester);
+}
+
+/// The first setup, where there is one: as it is, and nothing asked of the system.
+Future<void> passSetup(WidgetTester tester) async {
+  final app = ProviderScope.containerOf(tester.element(find.byType(NoteDuoApp)));
+  await pumpUntil(tester, find.byWidgetPredicate((w) => w is SetupFlow || w is WorkspaceScreen));
+  for (SetupStep? step; (step = app.read(firstSetupProvider)) != null;) {
+    final button = find.byKey(
+      Key(step == SetupStep.simple ? 'setup-simple-next' : 'setup-${step!.name}-other'),
+    );
+    await pumpUntil(tester, button);
+    await tester.pumpAndSettle();
+    await tapVisible(tester, button);
+    for (var i = 0; i < 50 && app.read(firstSetupProvider) == step; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+  await tester.pumpAndSettle();
 }
 
 /// Scrolls [finder] into view (the phone is short), then taps it, once a notice with its Undo that

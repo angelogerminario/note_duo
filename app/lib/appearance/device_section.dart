@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../appearance/appearance.dart';
-import '../../design/design.dart';
+import '../design/design.dart';
+import 'steps_row.dart';
 
 /// What the look keeps for this device alone: the size, the scale, haptics where it is touched.
 class DeviceSection extends ConsumerWidget {

@@ -36,6 +36,9 @@ final class SystemWords {
     _ => false,
   };
 
+  /// Whether the app is still being tried out here, which its version says.
+  bool get experimental => platform == TargetPlatform.windows || platform == TargetPlatform.linux;
+
   bool get _apple => platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 
   /// "…get it back from the Files app."

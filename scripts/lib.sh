@@ -12,7 +12,9 @@ DEVICE_ID="$(local_env DEVICE_ID)"
 # The simulator for the integration tests (`xcrun simctl list devices` shows the ids).
 SIM_ID="$(local_env SIM_ID)"
 # Build number = UTC compile time, yyyyMMddHHmm: always increasing, as App Store Connect requires.
-STAMP="$(date -u +%Y%m%d%H%M)"
+NOW="$(date -u +%s)"
+# The Mac's date, then Linux' and Git Bash's.
+STAMP="$(date -u -r "$NOW" +%Y%m%d%H%M 2>/dev/null || date -u -d "@$NOW" +%Y%m%d%H%M)"
 # The version name (pubspec's `version:` before the +), shown in Settings › About.
 VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' "$APP/pubspec.yaml")"
 # The iOS app's name in Files (On My iPhone › <name>), from its Info.plist.

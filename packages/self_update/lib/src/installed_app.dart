@@ -19,6 +19,14 @@ final class InstalledApp {
     return InstalledApp(folder, info, place: users, starter: started ? env[starterName] : null);
   }
 
+  /// An app its system installs from a file, as Android does: a newer version is found, and fetched and
+  /// opened by hand.
+  factory InstalledApp.byHand({required String version, required String build, required String target}) =>
+      InstalledApp(
+        '/note-duo',
+        PackageInfo(version: version, build: build, target: target, files: {}, packaged: true),
+      );
+
   /// Where the newer versions of a package's app go, a folder of the user's; null without a home. The
   /// .deb's start script (app/linux/runner/start.sh) looks there too.
   static String? userPlace(Map<String, String> environment) {

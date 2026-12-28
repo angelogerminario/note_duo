@@ -50,7 +50,7 @@ final class UpdateRelease {
   /// Larger than any version will be: 1 GB.
   static const largest = 1 << 30;
 
-  static final _target = RegExp(r'^(windows|linux)-(x64|arm64)$');
+  static final _target = RegExp(r'^((windows|linux)-(x64|arm64)|android-arm64)$');
   static final _version = RegExp(r'^\d{1,4}(\.\d{1,4}){1,3}$');
   static final _build = RegExp(r'^\d{12}$');
 
@@ -58,7 +58,7 @@ final class UpdateRelease {
   static bool isVersion(String text) => _version.hasMatch(text);
   static bool isBuild(String text) => _build.hasMatch(text);
 
-  /// `linux-x64`: the system and processor the archive is for.
+  /// `linux-x64`: the system and processor the archive, or Android's APK, is for.
   final String target;
 
   /// `0.2.0`, and its build number: the UTC time it was built, `yyyyMMddHHmm`.

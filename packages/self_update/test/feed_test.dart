@@ -87,6 +87,20 @@ void main() {
     await expectLater(read(await key.feed('<?xml version="1.0"?><rss/>')), refuses('can’t be read'));
   });
 
+  test('Android’s feed: the build number is the version code, minutes since 1970', () {
+    final apk = File('${tempFolder().path}/note-duo.apk')..writeAsStringSync('an app');
+    final text = apkReleaseText(
+      apk,
+      version: '0.2.0',
+      code: DateTime.utc(2026, 1, 2, 3, 4).millisecondsSinceEpoch ~/ 60000,
+      notes: '- Faster search',
+      url: Uri.parse('https://example.com/note-duo.apk'),
+    );
+    final release = UpdateRelease.fromJson(jsonDecode(text));
+    expect((release.target, release.version, release.build), ('android-arm64', '0.2.0', '202601020304'));
+    expect(release.size, 6);
+  });
+
   test('http only for an update being tried, and only from this computer', () {
     expect(mayDownload(Uri.parse('http://localhost:8765/a'), local: true), isTrue);
     expect(mayDownload(Uri.parse('http://localhost:8765/a')), isFalse);

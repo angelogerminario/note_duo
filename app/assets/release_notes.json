@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.9",
+    "date": "2026-12-28",
+    "lines": [
+      "Added a setup for new users. You pick how the app looks, then choose if it can use notifications and your calendars.",
+      "Added experimental builds for Windows and Linux.",
+      "Fixed long update messages being cut off in Settings.",
+      "Fixed the back button hiding under the window buttons when the Mac window is narrow."
+    ]
+  },
+  {
     "version": "0.1.8",
     "date": "2026-12-27",
     "lines": [

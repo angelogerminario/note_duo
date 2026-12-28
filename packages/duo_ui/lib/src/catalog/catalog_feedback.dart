@@ -7,7 +7,10 @@ import '../icon_badge.dart';
 import '../matched_text.dart';
 import '../page_layout.dart';
 import '../plain_groups.dart';
+import '../scene_page.dart';
 import '../status_labels.dart';
+import '../text_styles.dart';
+import 'catalog_frame.dart';
 import 'catalog_part.dart';
 
 /// What tells the user something, and what folds content away.
@@ -113,6 +116,16 @@ final catalogFeedback = <CatalogPart>[
     },
   ),
   CatalogPart(
+    id: 'scene',
+    title: 'A picture and its words',
+    about: 'Beside each other in a wide window. The buttons stay in view where there is room.',
+    shows: const {ScenePage},
+    builder: (_) => const CatalogColumn([
+      CatalogState('Buttons under the words', _Scene(buttons: true)),
+      CatalogState('Words alone', _Scene(buttons: false)),
+    ]),
+  ),
+  CatalogPart(
     id: 'disclosure',
     title: 'Tabs, accordion, card, breadcrumb',
     shows: const {FTabs, FAccordion, FCard, FBreadcrumb},
@@ -163,4 +176,34 @@ class _DisclosureState extends State<_Disclosure> {
       ),
     ),
   ]);
+}
+
+class _Scene extends StatelessWidget {
+  const _Scene({required this.buttons});
+
+  final bool buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    return CatalogFrame(
+      height: buttons ? 520 : 360,
+      words: false,
+      child: ScenePage(
+        picture: ColoredBox(
+          color: colors.secondary,
+          child: Center(child: Icon(FLucideIcons.bell, size: 48, color: colors.primary)),
+        ),
+        actions: buttons ? FButton(onPress: catalogPress, child: const Text('Continue')) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Text('Notifications', style: context.text.title),
+            const Text('Reminders of events and to-dos.'),
+          ],
+        ),
+      ),
+    );
+  }
 }

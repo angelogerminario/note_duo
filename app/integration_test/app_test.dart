@@ -23,6 +23,7 @@ import 'flows/pdf_writing.dart' as pdf_writing;
 import 'flows/recording.dart' as recording;
 import 'flows/screens.dart' as screens;
 import 'flows/settings.dart' as settings;
+import 'flows/setup.dart' as setup;
 import 'flows/shell.dart' as shell;
 import 'flows/split.dart' as split;
 import 'flows/table.dart' as table;
@@ -36,6 +37,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // The app as a user meets it: first launch, the walk through every screen, then each part.
   group('app_launch', app_launch.main);
+  group('setup', setup.main);
   group('walk', walk.main);
   group('library', library_flow.main);
   group('settings', settings.main);

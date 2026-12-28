@@ -17,8 +17,16 @@ const updateKey = 'UcANySIFu7rhYIV27WJvHD6VXQ6mPuX6dGE38UmQk+A=';
 /// is signed with. Empty in every build for others.
 const _testFeed = String.fromEnvironment('UPDATE_FEED'), _testKey = String.fromEnvironment('UPDATE_KEY');
 
+/// Set by scripts/build-app.sh for an Android app signed with the app's own key, to download from the releases:
+/// Google Play updates its own, and one signed with another key takes no update from there.
+const androidUpdates = bool.fromEnvironment('ANDROID_UPDATES');
+
+/// This build's, on Android; Windows' and Linux' are in their package.json.
+const _version = String.fromEnvironment('APP_VERSION'), _build = String.fromEnvironment('BUILD_STAMP');
+
 /// The Windows and Linux app updates itself (`package:self_update`, internal 2000). Where it can't put a
-/// new version in its place (a .deb's folder is the system's), [install] opens the download page.
+/// new version in its place (a .deb's folder is the system's), [install] opens the download page. Android's
+/// says there is a newer one and opens its download in the browser; the phone installs it.
 final class DesktopAppUpdates implements AppUpdates {
   DesktopAppUpdates({
     required Future<void> Function() closeWindow,
@@ -45,7 +53,9 @@ final class DesktopAppUpdates implements AppUpdates {
   bool _disposed = false;
 
   static Future<SelfUpdater?> _own() async {
-    final app = InstalledApp.of(Platform.resolvedExecutable);
+    final app = Platform.isAndroid
+        ? InstalledApp.byHand(version: _version, build: _build, target: 'android-arm64')
+        : InstalledApp.of(Platform.resolvedExecutable);
     if (app == null) return null; // a build nobody packed
     final support = await getApplicationSupportDirectory();
     final file = 'update-${app.info.target}.json';
@@ -96,8 +106,9 @@ final class DesktopAppUpdates implements AppUpdates {
 
   @override
   Future<void> install() async {
-    if (_last case UpdaterReport(stage: UpdaterStage.found, byHand: true)) {
-      await _openPage(Uri.parse(_releases));
+    if (_last case UpdaterReport(stage: UpdaterStage.found, byHand: true, :final release?)) {
+      final apk = release.target.startsWith('android-');
+      await _openPage(apk ? release.url : Uri.parse(_releases));
       return;
     }
     await _updater?.install();

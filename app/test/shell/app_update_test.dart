@@ -2,7 +2,7 @@
 // switch, and the notice after an update. The runner (Sparkle) is a fake; mock files in memory.
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_duo/platform/app_updates.dart';
 import 'package:note_duo/services/services.dart';
@@ -54,11 +54,12 @@ Future<void> _pump(
   MemoryPreferencesStore? preferences,
   String own = '202612230000',
   String version = '0.1.0',
+  Size size = const Size(1200, 900),
 }) async => pumpNoteDuo(
   tester,
   await hostWith({'Ideas.md': '# Ideas'}),
   alphaOpen(),
-  size: const Size(1200, 900),
+  size: size,
   preferences: preferences,
   overrides: [
     appUpdatesProvider.overrideWithValue(updates),
@@ -123,6 +124,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Note Duo 0.2.0 is available'), findsOneWidget);
     expect(find.descendant(of: _key('update-install'), matching: find.text('Download')), findsOneWidget);
+    await tester.tap(_key('update-install'));
+    await tester.pumpAndSettle();
+    expect(updates.calls.last, 'install');
+  });
+
+  testWidgets('a phone: a row on Home, and Settings says it in full', (tester) async {
+    final updates = FakeUpdates();
+    await _pump(tester, updates, size: const Size(590, 900));
+    expect(_key('sidebar-update'), findsNothing);
+    updates.tell(const UpdateReport(UpdateStage.failed, error: 'HTTP 404'));
+    await tester.pumpAndSettle();
+    expect(_key('sidebar-update'), findsNothing);
+    await tester.tap(_key('open-settings'));
+    await tester.pumpAndSettle();
+    for (final words in ['Couldn’t check for updates', 'See the Error Log. Note Duo will try again later.']) {
+      final text = tester.renderObject<RenderParagraph>(find.text(words, skipOffstage: false));
+      expect(text.didExceedMaxLines, isFalse, reason: words);
+    }
+    await tester.tap(_key('settings-back'));
+    await tester.pumpAndSettle();
+    updates.tell(const UpdateReport(UpdateStage.found, version: '0.2.0', byHand: true));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('sidebar-update'));
+    await tester.pumpAndSettle();
     await tester.tap(_key('update-install'));
     await tester.pumpAndSettle();
     expect(updates.calls.last, 'install');

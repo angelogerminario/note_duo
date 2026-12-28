@@ -63,15 +63,11 @@ class AdjustSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final options = ref.watch(appearanceProvider);
     final doc = ref.watch(themeDocProvider);
-    final vault = ref.watch(vaultThemesProvider).value ?? const VaultThemes();
     final mode = themeBrightness(context.theme.colors.brightness);
-    void change(ThemeOptions Function(ThemeOptions) f) => ref.read(appearanceProvider.notifier).change(f);
-    final ownRadius = pickedTheme(options.theme, vault).radius ?? 1;
-    final radius = doc.radius ?? 1;
     final changed = changedColors(options, mode).length;
     return SettingsSection(
       children: [
-        _AccentRow(options: options, vault: vault, onOwn: onAccent),
+        AccentRow(onOwn: onAccent),
         SettingsLink(
           key: const Key('theme-colors'),
           icon: FLucideIcons.swatchBook,
@@ -86,31 +82,57 @@ class AdjustSection extends ConsumerWidget {
           value: noteFontName(doc, mode),
           onPressed: onText,
         ),
-        StepsRow<ThemeContrast>(
-          compact: compact,
-          id: 'theme-contrast',
-          icon: FLucideIcons.contrast,
-          title: 'Contrast',
-          value: options.contrast,
-          values: const [ThemeContrast.soft, ThemeContrast.normal, ThemeContrast.high],
-          label: (c) => switch (c) {
-            ThemeContrast.soft => 'Soft',
-            ThemeContrast.normal => 'Normal',
-            ThemeContrast.high => 'High',
-          },
-          onChanged: (c) => change((o) => o.copyWith(contrast: c)),
-        ),
-        SettingsChoice<double>(
-          id: 'theme-roundness',
-          icon: FLucideIcons.squareRoundCorner,
-          title: 'Corners',
-          value: radius,
-          values: stepValues(roundnessSteps, ownRadius)
-            ..addAll([if (radius != ownRadius && !roundnessSteps.any((s) => s.$1 == radius)) radius]),
-          label: (v) => v == ownRadius ? 'Theme’s Own' : stepLabel(roundnessSteps, v),
-          onChanged: (v) => change((o) => o.copyWith(custom: o.custom.withRadius(v == ownRadius ? null : v))),
-        ),
+        ContrastRow(compact: compact),
+        const CornersRow(),
       ],
+    );
+  }
+}
+
+/// The contrast: soft, normal, high.
+class ContrastRow extends ConsumerWidget with FTileMixin {
+  const ContrastRow({super.key, required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => StepsRow<ThemeContrast>(
+    compact: compact,
+    id: 'theme-contrast',
+    icon: FLucideIcons.contrast,
+    title: 'Contrast',
+    value: ref.watch(appearanceProvider.select((o) => o.contrast)),
+    values: const [ThemeContrast.soft, ThemeContrast.normal, ThemeContrast.high],
+    label: (c) => switch (c) {
+      ThemeContrast.soft => 'Soft',
+      ThemeContrast.normal => 'Normal',
+      ThemeContrast.high => 'High',
+    },
+    onChanged: (c) => ref.read(appearanceProvider.notifier).change((o) => o.copyWith(contrast: c)),
+  );
+}
+
+/// How round the corners are, the theme's own among the steps.
+class CornersRow extends ConsumerWidget with FTileMixin {
+  const CornersRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(appearanceProvider.select((o) => o.theme));
+    final vault = ref.watch(vaultThemesProvider).value ?? const VaultThemes();
+    final own = pickedTheme(theme, vault).radius ?? 1;
+    final radius = ref.watch(themeDocProvider).radius ?? 1;
+    return SettingsChoice<double>(
+      id: 'theme-roundness',
+      icon: FLucideIcons.squareRoundCorner,
+      title: 'Corners',
+      value: radius,
+      values: stepValues(roundnessSteps, own)
+        ..addAll([if (radius != own && !roundnessSteps.any((s) => s.$1 == radius)) radius]),
+      label: (v) => v == own ? 'Theme’s Own' : stepLabel(roundnessSteps, v),
+      onChanged: (v) => ref
+          .read(appearanceProvider.notifier)
+          .change((o) => o.copyWith(custom: o.custom.withRadius(v == own ? null : v))),
     );
   }
 }
@@ -118,16 +140,16 @@ class AdjustSection extends ConsumerWidget {
 /// The font a note is written in, by [doc] in [mode].
 String noteFontName(ThemeDoc doc, ThemeBrightness mode) => doc.fontsIn(mode).note ?? DefaultFonts.sans;
 
-/// The accent as dots: the theme's own, the hues, and one picked by hand.
-class _AccentRow extends ConsumerWidget with FTileMixin {
-  const _AccentRow({required this.options, required this.vault, required this.onOwn});
+/// The accent as dots: the theme's own, the hues, and one picked by hand ([onOwn]).
+class AccentRow extends ConsumerWidget with FTileMixin {
+  const AccentRow({super.key, required this.onOwn});
 
-  final ThemeOptions options;
-  final VaultThemes vault;
   final VoidCallback onOwn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final options = ref.watch(appearanceProvider);
+    final vault = ref.watch(vaultThemesProvider).value ?? const VaultThemes();
     final brightness = context.theme.colors.brightness;
     final own = pickedTheme(options.theme, vault).colors(themeBrightness(brightness))['primary'];
     return SwatchChoice<AccentColor>(

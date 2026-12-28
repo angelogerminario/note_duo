@@ -13,10 +13,16 @@ them through your own Git repo, and it can encrypt them.
 
 **iPhone and iPad** (iOS 27): it works, but it's not in the App Store, so you have to [build it yourself](#building-it).
 
-**Android, Windows and Linux**: you have to [build these](#building-it) too.
+**Windows** (10 or newer), experimental:
+[download the setup or the .zip](https://github.com/angelogerminario/note_duo/releases/latest). It isn't signed, so Windows warns you before the first start.
 
-Android, Windows and Linux are experimental. I've only run the Android one in an emulator, and nobody has really used the other two
-yet. If you try one, back up your notes first and open an issue to tell me how it went. Some things are missing there:
+**Linux** (Debian 13, Ubuntu 24.04 or newer), experimental:
+[download the .deb or the .tar.gz](https://github.com/angelogerminario/note_duo/releases/latest).
+
+**Android**, experimental: you have to [build it yourself](#building-it) too.
+
+I've only run the Android one in an emulator, and nobody has really used the Windows and Linux ones yet. If
+you try one, back up your notes first and open an issue to tell me how it went. Some things are missing there:
 
 - None of the three can read handwriting.
 - On Android you can't paste pictures or drop files from other apps.
@@ -78,5 +84,6 @@ files the app writes are described in [docs/formats](docs/formats/FILE_FORMATS.m
 
 ## Licence
 
-[AGPL 3](LICENSE). If you share a changed version, or let people use one over a network, you have to share its code too, under the same licence, and give it another name
-and icon. The details are in [LICENSE-NOTES.md](LICENSE-NOTES.md), with a list of the things in here that other people made.
+[AGPL 3](LICENSE). If you share a changed version, or let people use one over a network, you have to share its code too, under the
+same licence, and give it another name and icon. The details are in [LICENSE-NOTES.md](LICENSE-NOTES.md), with a list of the
+things in here that other people made.

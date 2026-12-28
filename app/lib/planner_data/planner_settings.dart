@@ -60,6 +60,10 @@ const notifyPreference = Preference<bool>('planner.notify', _onUnlessOff);
 /// Whether the system was asked to let the app notify (once, the first time there is something to).
 const notifyAskedPreference = Preference<bool>('planner.notifyAsked', Saved.flag);
 
+/// Whether notifications were put off when the app was set up (Not Now): the system then asks at the
+/// next event or to-do with a date, not for those there already.
+const notifyLaterPreference = Preference<bool>('planner.notifyLater', Saved.flag);
+
 /// When the day's own come (all-day events, to-dos with no time, the summary): minutes from
 /// midnight, 9:00 until picked.
 const notifyMorningPreference = Preference<int>('planner.notifyMorning', _morning);

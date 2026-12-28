@@ -11,6 +11,11 @@ import 'app_menus.dart';
 class SidebarUpdateRow extends ConsumerWidget {
   const SidebarUpdateRow({super.key});
 
+  static bool shows(UpdateReport report) => switch (report.stage) {
+    UpdateStage.found || UpdateStage.loading || UpdateStage.preparing || UpdateStage.ready => true,
+    _ => false,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final report = ref.watch(appUpdateProvider.select((u) => u.report));

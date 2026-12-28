@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../appearance/appearance.dart';
 import '../../design/design.dart';
 import '../../services/services.dart';
-import 'device_section.dart';
 import 'settings_pages.dart';
 
 /// Settings › Appearance: the mode, the themes, what can be changed on the one in use (its text, its

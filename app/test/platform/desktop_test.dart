@@ -43,6 +43,7 @@ void main() {
     test('each system’s own names; keys sync only on Apple’s', () {
       const windows = SystemWords(TargetPlatform.windows), linux = SystemWords(TargetPlatform.linux);
       const mac = SystemWords(TargetPlatform.macOS), android = SystemWords(TargetPlatform.android);
+      expect([windows, linux, mac, android].map((s) => s.experimental), [true, true, false, false]);
       expect([windows.fileManager, linux.fileManager], ['File Explorer', 'your file manager']);
       expect(
         [windows.device, linux.device, mac.device, android.device],

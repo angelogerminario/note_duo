@@ -12,6 +12,7 @@ import '../workspace/workspace.dart';
 import 'app_menus.dart';
 import 'home_new.dart';
 import 'library_sections.dart';
+import 'sidebar_update.dart';
 
 /// A phone's Home: Home and the sidebar in one page (internal 1079). At its top the vault ([VaultHeader]) in
 /// the top bar, as on every screen ([TopBand]), sync and a gear for Settings beside it (internal 1184: no ⋯,
@@ -76,6 +77,7 @@ class _PhoneHomeState extends ConsumerState<PhoneHome> {
     const size = TopBand.rowButton;
     final icon = TopBand.iconFor(size);
     final screen = MediaQuery.viewPaddingOf(context), camera = TopBand.cameraRoomOf(context);
+    final caption = TopBand.captionRoomOf(context);
     final page = HomePage(
       controller: controller,
       footer: footer,
@@ -95,8 +97,8 @@ class _PhoneHomeState extends ConsumerState<PhoneHome> {
         // strip: the page itself runs into it, its padding's sides dropped, and Home is the
         // whole screen on a phone).
         rowPadding: EdgeInsets.only(
-          left: math.max(edge - gap, screen.left + camera.left),
-          right: math.max(edge - (size - icon) / 2, screen.right + camera.right),
+          left: math.max(edge - gap, screen.left + camera.left + caption.left),
+          right: math.max(edge - (size - icon) / 2, screen.right + camera.right + caption.right),
         ),
         rowsPadding: EdgeInsets.symmetric(horizontal: edge),
         buttonPadding: EdgeInsets.symmetric(horizontal: gap, vertical: gap / 2),
@@ -112,6 +114,17 @@ class _PhoneHomeState extends ConsumerState<PhoneHome> {
         ],
       ),
       sections: [
+        // The sidebar's row, which a phone has nowhere else (Android's app tells of a new version).
+        if (ref.watch(appUpdateProvider.select((u) => SidebarUpdateRow.shows(u.report))))
+          Builder(
+            builder: (context) => FBasicTheme(
+              data: sidebarInGroups(context.theme, edge),
+              child: const SidebarSection(
+                grouped: true,
+                sliver: SliverToBoxAdapter(child: SidebarUpdateRow()),
+              ),
+            ),
+          ),
         // The frame's theme, not this page's own context's.
         Builder(
           builder: (context) => FBasicTheme(

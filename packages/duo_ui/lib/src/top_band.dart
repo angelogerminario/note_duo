@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FButtonStyleDelta;
 
+import 'window_caption.dart';
+
 /// The corner of the screen the camera is in (the iPhone Duo's); none on other devices.
 enum CameraCorner { none, left, right }
 
@@ -80,15 +82,21 @@ class TopBand extends StatelessWidget {
     return EdgeInsets.only(left: room(bar.left - left), right: room(right - bar.right));
   }
 
+  /// The room a computer's window buttons take at each end of the row, in a narrow window ([CaptionRoom]).
+  static EdgeInsets captionRoomOf(BuildContext context) {
+    final room = CaptionRoom.maybeOf(context);
+    return EdgeInsets.only(left: room?.leading ?? 0, right: room?.trailing ?? 0);
+  }
+
   /// The band's room for a row laid from the screen's edges: its top (its line in its middle
-  /// with [rowHeightOf]) and its sides (the safe area's, the camera's in its row).
+  /// with [rowHeightOf]) and its sides (the safe area's, the camera's in its row, the window's buttons').
   static EdgeInsets paddingOf(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
-    final camera = cameraRoomOf(context);
+    final camera = cameraRoomOf(context), caption = captionRoomOf(context);
     return EdgeInsets.fromLTRB(
-      safe.left + camera.left,
+      safe.left + camera.left + caption.left,
       bottomOf(context) - rowHeightOf(context),
-      safe.right + camera.right,
+      safe.right + camera.right + caption.right,
       0,
     );
   }

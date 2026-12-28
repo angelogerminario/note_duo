@@ -9,7 +9,8 @@ import 'window_chrome.dart';
 
 /// Finds, downloads and installs newer versions of the app (internal 1608). The Mac's runner
 /// answers on `noteduo/updates` with Sparkle (macos/Runner/Updates.swift); Windows and Linux update
-/// themselves in Dart ([DesktopAppUpdates], internal 2000). What shows is the app's own.
+/// themselves in Dart ([DesktopAppUpdates], internal 2000), and Android's download from there says when there
+/// is one. What shows is the app's own.
 ///
 /// - `start` (bool: look by itself once a day): whether this build can update itself.
 /// - `automatic` (bool), `check`, `install` (download what was found), `cancel`, `restart`.
@@ -114,7 +115,12 @@ final class UpdateReport {
 }
 
 final appUpdatesProvider = Provider<AppUpdates>((ref) {
-  if (defaultTargetPlatform case TargetPlatform.windows || TargetPlatform.linux) {
+  final inDart = switch (defaultTargetPlatform) {
+    TargetPlatform.windows || TargetPlatform.linux => true,
+    TargetPlatform.android => androidUpdates,
+    _ => false,
+  };
+  if (inDart) {
     final updates = DesktopAppUpdates(closeWindow: () => ref.read(windowChromeProvider).close());
     ref.onDispose(updates.dispose);
     return updates;

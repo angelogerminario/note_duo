@@ -9,7 +9,6 @@ import '../../git_ui/git_sync_page.dart';
 import '../../services/services.dart';
 import 'app_section.dart';
 import 'appearance_page.dart';
-import 'device_section.dart';
 import 'error_log_page.dart';
 import 'licenses_page.dart';
 import 'notifications_page.dart';

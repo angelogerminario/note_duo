@@ -120,6 +120,9 @@ class Alerts extends Notifier<AlertsNow> {
   /// What the system was last handed, and for which vault; null: nothing yet.
   ({String vault, List<PlannedAlert> plan})? _handed;
 
+  /// What the vault had of its own when it was first planned, with the question put off.
+  ({String vault, Set<String> own})? _before;
+
   Notifications get _system => ref.read(notificationsProvider);
 
   @override
@@ -192,7 +195,7 @@ class Alerts extends Notifier<AlertsNow> {
   Future<void> _hand(AlertSources from, List<PlannedAlert> plan) async {
     final preferences = ref.read(devicePreferencesProvider.notifier);
     // Asked for once, when the vault has something of its own to say (not for holidays alone).
-    if (!ref.read(notifyAskedPreference.provider) && _hasOwn(from, plan)) {
+    if (!ref.read(notifyAskedPreference.provider) && _mayAsk(from, plan)) {
       await preferences.set(notifyAskedPreference, true);
       await ask();
     }
@@ -216,9 +219,34 @@ class Alerts extends Notifier<AlertsNow> {
     ]);
   }
 
-  static bool _hasOwn(AlertSources from, List<PlannedAlert> plan) =>
-      plan.any((a) => a.kind != AlertKind.day) ||
-      from.lists.any((l) => l.todos.any((t) => !t.done && t.due != null));
+  /// Whether there is something to ask for; put off ([notifyLaterPreference]), something new.
+  bool _mayAsk(AlertSources from, List<PlannedAlert> plan) {
+    final own = _own(from, plan);
+    if (!ref.read(notifyLaterPreference.provider)) return own.isNotEmpty;
+    if (_before?.vault != from.vault) _before = (vault: from.vault, own: own);
+    return !_before!.own.containsAll(own);
+  }
+
+  /// The vault's own events and to-dos with a date, by their ids.
+  static Set<String> _own(AlertSources from, List<PlannedAlert> plan) => {
+    for (final a in plan)
+      if (a.kind != AlertKind.day) a.id,
+    for (final l in from.lists)
+      for (final t in l.todos)
+        if (!t.done && t.due != null) t.title,
+  };
+
+  /// Lets the app notify, from a button: the system's question the first time, its settings after that
+  /// (it asks only once).
+  Future<void> allow() async {
+    if (ref.read(notifyAskedPreference.provider)) return openSettings();
+    await ref.read(devicePreferencesProvider.notifier).set(notifyAskedPreference, true);
+    await ask();
+    if (!ref.mounted || state.allowed != true) return;
+    // What was handed over before the yes may have been dropped.
+    _handed = null;
+    _plan();
+  }
 
   /// The system's question, when it wasn't answered yet; then whether the app may notify.
   Future<void> ask() async {

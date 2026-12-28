@@ -1,7 +1,8 @@
 // The desktop's title bar in the workspace (internal DESIGN §9, Window chrome): on the Mac the
 // sidebar reaches the window's top and its vault button moves below the traffic lights, the
 // tabs make room for them once the sidebar is folded away; on Windows the sidebar keeps the
-// top and `+` moves left of the window's buttons. The runner is a fake.
+// top and `+` moves left of the window's buttons. A narrow window has a phone's screens, their tops clear
+// of the buttons too. The runner is a fake.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +15,12 @@ import 'package:note_duo/shell/workspace_screen.dart';
 
 import 'support.dart';
 
-Future<FakeWindowChrome> _pump(WidgetTester tester, TargetPlatform platform, {double? end = 71}) async {
+Future<FakeWindowChrome> _pump(
+  WidgetTester tester,
+  TargetPlatform platform, {
+  double? end = 71,
+  Size size = const Size(1200, 800),
+}) async {
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   // The Mac's menu bar (PlatformMenuBar) talks to a menu channel the tests don't have.
@@ -23,13 +29,7 @@ Future<FakeWindowChrome> _pump(WidgetTester tester, TargetPlatform platform, {do
     () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.menu, null),
   );
   final chrome = FakeWindowChrome(end: end);
-  await pumpNoteDuo(
-    tester,
-    await hostWith({'Note.md': '# Note\n'}),
-    alphaOpen(),
-    size: const Size(1200, 800),
-    chrome: chrome,
-  );
+  await pumpNoteDuo(tester, await hostWith({'Note.md': '# Note\n'}), alphaOpen(), size: size, chrome: chrome);
   await tester.pumpAndSettle();
   return chrome;
 }
@@ -103,4 +103,44 @@ void main() {
     expect(_width(tester, 'tab-room-trailing'), 0);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  for (final (platform, end) in const [(TargetPlatform.macOS, 71.0), (TargetPlatform.windows, null)]) {
+    testWidgets('a narrow window on ${platform.name}: every screen keeps clear of the window\'s buttons', (
+      tester,
+    ) async {
+      const width = 480.0;
+      await _pump(tester, platform, end: end, size: const Size(width, 800));
+      final buttons = find.byKey(const Key('window-buttons'));
+      final taken = end != null
+          ? Rect.fromLTWH(0, 0, end, _band(tester).height)
+          : tester.getRect(buttons.first);
+      void clear(String screen) {
+        for (final type in [FButton, FTappable, Icon, Text]) {
+          for (final element in find.byType(type).hitTestable().evaluate()) {
+            final own = find.ancestor(of: find.byWidget(element.widget), matching: buttons);
+            if (own.evaluate().isNotEmpty) continue;
+            final box = element.renderObject! as RenderBox;
+            final at = box.localToGlobal(Offset.zero) & box.size;
+            expect(at.overlaps(taken), isFalse, reason: '$screen: ${element.widget} at $at is under $taken');
+          }
+        }
+      }
+
+      clear('Home');
+      expect(find.byKey(const Key('open-settings')).hitTestable(), findsOneWidget);
+      tabsOf(tester).open(note('Note.md'));
+      await tester.pumpAndSettle();
+      clear('a note');
+      await tester.tap(find.byKey(const Key('back-to')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('back-to')), findsNothing, reason: 'the words lead back too');
+      for (final screen in ['todo', 'calendar']) {
+        await tester.tap(find.byKey(Key('nav-$screen')));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        clear(screen);
+      }
+    });
+  }
 }

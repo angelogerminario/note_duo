@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../design/design.dart';
+import '../../platform/system_words.dart';
 import '../../services/services.dart';
 import 'whats_new_page.dart';
 
@@ -24,6 +25,9 @@ class UpdateCard extends ConsumerWidget {
       final time? => 'Checked ${_whenChecked(context, time)}',
       null => null,
     };
+    final version = appVersion.isEmpty
+        ? null
+        : 'Version $appVersion${SystemWords.here.experimental ? ' (experimental)' : ''}';
     String words(List<String?> parts) => parts.nonNulls.join(' · ');
     final (String title, String detail, Widget? button) = switch (report.stage) {
       // The size is of the download the app would make itself.
@@ -58,12 +62,12 @@ class UpdateCard extends ConsumerWidget {
       UpdateStage.checking => ('Checking for updates', words([have]), null),
       UpdateStage.current => (
         'Note Duo is up to date',
-        words([if (appVersion.isNotEmpty) 'Version $appVersion', checked]),
+        words([version, checked]),
         _button('update-check', 'Check Now', updates.check),
       ),
       UpdateStage.idle => (
         'Note Duo',
-        words([if (appVersion.isNotEmpty) 'Version $appVersion', checked]),
+        words([version, checked]),
         _button('update-check', 'Check Now', updates.check),
       ),
     };
@@ -83,8 +87,10 @@ class UpdateCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: context.text.sm.semiBold),
-                      if (detail.isNotEmpty) Text(detail, style: context.text.mutedSm),
+                      // A phone's row is narrow, and a tile's texts are one line.
+                      Text(title, style: context.text.sm.semiBold, maxLines: 3, softWrap: true),
+                      if (detail.isNotEmpty)
+                        Text(detail, style: context.text.mutedSm, maxLines: 5, softWrap: true),
                     ],
                   ),
                 ),

@@ -117,6 +117,22 @@ void main() {
     expect(no.asked, 1);
   });
 
+  test('put off, it asks at something new, not for what was there; Allow asks at once', () async {
+    final (c, system, session) = await _open(preferences: {'planner.notifyLater': true});
+    await _when(() => system.waiting.isNotEmpty, 'handed over');
+    expect(system.asked, 0);
+    final path = VaultPath('To-do.md'), text = await session.vault.readText(path);
+    await session.vault.writeText(path, '$text- [ ] Book the train 📅 2026-12-03\n');
+    await _when(() => system.asked > 0, 'asked for the new one');
+    expect(c.read(alertsProvider).allowed, isTrue);
+    await c.read(alertsProvider.notifier).allow();
+    expect((system.asked, system.settingsOpened), (1, 1), reason: 'the system asks once');
+
+    final (other, again, _) = await _open(preferences: {'planner.notifyLater': true});
+    await other.read(alertsProvider.notifier).allow();
+    expect((again.asked, again.settingsOpened), (1, 0));
+  });
+
   test('a vault behind Face ID names nothing, not even in what a tap brings back', () async {
     final (_, system, _) = await _open(
       preferences: const {

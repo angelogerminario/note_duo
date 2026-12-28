@@ -15,10 +15,11 @@ bool _writable(WidgetRef ref) => ref.watch(openVaultProvider.select((s) => s.val
 
 /// The themes as cards, the vault's after the app's: eight beside each other where they fit, else four.
 /// More are further rows; as a [shelf] (on a phone) there are two rows at most, and it scrolls sideways.
+/// [plain]: a tap picks and that is all, with no notice to take it back and no menu.
 class ThemeGrid extends ConsumerWidget {
-  const ThemeGrid({super.key, this.shelf = false});
+  const ThemeGrid({super.key, this.shelf = false, this.plain = false});
 
-  final bool shelf;
+  final bool shelf, plain;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,8 +35,10 @@ class ThemeGrid extends ConsumerWidget {
           name: c.name,
           doc: c.look,
           inUse: c.id == current,
-          onPress: () => pickTheme(context, ref, c.id, name: c.name),
-          menu: themeMenu(context, ref, c, writable: writable),
+          onPress: plain
+              ? () => ref.read(appearanceProvider.notifier).change((o) => o.themed(c.id))
+              : () => pickTheme(context, ref, c.id, name: c.name),
+          menu: plain ? const [] : themeMenu(context, ref, c, writable: writable),
         ),
     ];
     final gap = context.tokens.gap * 1.25;

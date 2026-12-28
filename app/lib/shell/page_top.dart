@@ -14,7 +14,8 @@ import 'page_note_text.dart';
 ///
 /// [titled]: the page's name is in the bar's middle and the back's words are gone (its large one
 /// scrolled away, or it has none); a tap on it is [onTitle]. As high as [TopBand.bottomOf], its buttons on
-/// [TopBand.middleOf], clear of the camera and the safe area's sides.
+/// [TopBand.middleOf], clear of the camera, the safe area's sides and, in a narrow window on a computer,
+/// the window's own buttons ([TopBand.captionRoomOf]).
 class PageTop extends ConsumerWidget {
   const PageTop({
     super.key,
@@ -44,6 +45,7 @@ class PageTop extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final padding = MediaQuery.paddingOf(context), camera = TopBand.cameraRoomOf(context);
+    final caption = TopBand.captionRoomOf(context);
     final height = TopBand.bottomOf(context), side = context.tokens.gap / 2;
     final step = ref.watch(pageBackProvider(tab.current.id));
     final destination = tab.destination;
@@ -75,8 +77,8 @@ class PageTop extends ConsumerWidget {
                 ),
                 Positioned(
                   key: const Key('phone-buttons'),
-                  left: side + padding.left + camera.left,
-                  right: side + padding.right + camera.right,
+                  left: side + padding.left + camera.left + caption.left,
+                  right: side + padding.right + camera.right + caption.right,
                   top: TopBand.middleOf(context) - _button / 2,
                   height: _button,
                   child: Stack(

@@ -50,14 +50,46 @@ Future<String> releaseText(
 }) async {
   final info = await unpackUpdate(archive, scratch);
   if (info.packaged) throw const UpdateFailure('This folder is for the .deb, not for updates.');
-  final release = UpdateRelease(
+  return _releaseText(
+    archive,
     target: info.target,
     version: info.version,
     build: info.build,
     notes: notes,
     url: url,
-    size: archive.lengthSync(),
-    sha256: sha256Of(archive),
+  );
+}
+
+/// The same for Android's [apk]. Its version and [code] are what Android's own tool reads in it
+/// (scripts/release.sh): the code is the build number in minutes since 1970, as scripts/build-app.sh gives it.
+String apkReleaseText(
+  File apk, {
+  required String version,
+  required int code,
+  required String notes,
+  required Uri url,
+}) {
+  final built = DateTime.fromMillisecondsSinceEpoch(code * Duration.millisecondsPerMinute, isUtc: true);
+  final build = built.toIso8601String().replaceAll(RegExp(r'\D'), '').substring(0, 12);
+  return _releaseText(apk, target: 'android-arm64', version: version, build: build, notes: notes, url: url);
+}
+
+String _releaseText(
+  File file, {
+  required String target,
+  required String version,
+  required String build,
+  required String notes,
+  required Uri url,
+}) {
+  final release = UpdateRelease(
+    target: target,
+    version: version,
+    build: build,
+    notes: notes,
+    url: url,
+    size: file.lengthSync(),
+    sha256: sha256Of(file),
   );
   final text = _pretty(release.toJson());
   UpdateRelease.fromJson(jsonDecode(text), local: true);

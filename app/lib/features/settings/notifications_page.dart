@@ -61,7 +61,7 @@ class NotificationsPage extends ConsumerWidget {
                 icon: FLucideIcons.bellOff,
                 title: 'Permission needed',
                 value: 'Allow',
-                onPressed: () => unawaited(_allow(ref)),
+                onPressed: () => unawaited(ref.read(alertsProvider.notifier).allow()),
               ),
           ],
         ),
@@ -126,13 +126,5 @@ class NotificationsPage extends ConsumerWidget {
         ],
       ],
     );
-  }
-
-  /// The system's question the first time, its settings after that (it asks only once).
-  static Future<void> _allow(WidgetRef ref) async {
-    final alerts = ref.read(alertsProvider.notifier);
-    if (ref.read(notifyAskedPreference.provider)) return alerts.openSettings();
-    await ref.read(devicePreferencesProvider.notifier).set(notifyAskedPreference, true);
-    await alerts.ask();
   }
 }

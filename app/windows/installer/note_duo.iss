@@ -7,7 +7,7 @@
 AppId={{6E0B7C52-3B0E-4B7F-9A55-0D6C1F1E8A24}
 AppName=Note Duo
 ; No version in the list of installed apps: the app's updates don't go through this setup.
-AppVerName=Note Duo
+AppVerName=Note Duo (experimental)
 AppPublisher=Angelo Germinario
 AppPublisherURL=https://github.com/angelogerminario/note_duo
 VersionInfoVersion={#Version}

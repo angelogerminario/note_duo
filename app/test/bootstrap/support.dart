@@ -206,9 +206,9 @@ const treeWindow = Size(720, 1200);
 
 /// The app on [host] and [store], in a phone-sized window ([size] in logical pixels). The
 /// tabs are kept in [workspaces] (a fresh store when null), the device's preferences in
-/// [preferences] (in memory), git accounts in [accounts] (in memory) and token checks by
-/// [tokenCheck] (none: no network); [signIn] turns Sign in with GitHub on (a fake device
-/// flow), [sync] stands for the open vault's git sync. A compact window opens on the page (the
+/// [preferences] (in memory; none given: the first setup is over), git accounts in [accounts] (in
+/// memory) and token checks by [tokenCheck] (none: no network); [signIn] turns Sign in with GitHub
+/// on (a fake device flow), [sync] stands for the open vault's git sync. A compact window opens on the page (the
 /// app's own launch state, internal 1089), or with [sidebarFirst] on the drawer over it. PDFs open
 /// through [pdf] (default: two blank pages; PDFium's worker never answers in fake time).
 Future<void> pumpNoteDuo(
@@ -247,7 +247,9 @@ Future<void> pumpNoteDuo(
         vaultRegistryStoreProvider.overrideWith((ref) async => store),
         vaultHostProvider.overrideWith((ref) async => host),
         workspaceStoreProvider.overrideWith((ref) async => workspaces ?? MemoryWorkspaceStore()),
-        preferencesStoreProvider.overrideWith((ref) async => preferences ?? MemoryPreferencesStore()),
+        preferencesStoreProvider.overrideWith(
+          (ref) async => preferences ?? MemoryPreferencesStore(const {'setup.step': 'done'}),
+        ),
         webViewsProvider.overrideWithValue(false), // no web views in widget tests
         // No Keychain and no network in widget tests.
         gitAccountsProvider.overrideWith((ref) async => accounts ?? GitAccountStore.memory()),

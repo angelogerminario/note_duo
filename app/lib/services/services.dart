@@ -11,6 +11,7 @@ export 'atomic_file.dart';
 export 'closed_vault_look.dart';
 export 'device_preferences.dart';
 export 'error_log.dart';
+export 'first_setup.dart';
 export 'folder_looks.dart';
 export 'generated_notes.dart';
 export 'git/git_accounts.dart';

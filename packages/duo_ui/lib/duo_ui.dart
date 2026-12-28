@@ -148,6 +148,7 @@ export 'src/resize_thumb.dart';
 export 'src/round_button.dart';
 export 'src/row_press.dart';
 export 'src/rule.dart';
+export 'src/scene_page.dart';
 export 'src/screen_header.dart';
 export 'src/screen_page.dart';
 export 'src/screen_route.dart';

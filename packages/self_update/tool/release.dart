@@ -1,6 +1,7 @@
 // The release scripts' part for Windows and Linux (scripts/finish-bundle.sh, package-windows.sh):
 //   mark <folder> <version> <build> <target> [--packaged]  writes the packed app's data/package.json
 //   feed <archive> <notes.md> <url> <out.json>             the feed's text, to be signed
+//   apk <file> <version> <code> <notes.md> <url> <out.json>  the same for Android's app
 //   seal <text.json> <signature> <public key> <out.json>   the feed, once the signature is right
 //   ready <folder>                                         whether an installed app can update itself
 //   print <archive> <what>                                 version, build or target of a packed app
@@ -30,6 +31,16 @@ Future<void> main(List<String> args) async {
           ),
         );
         File(out).writeAsStringSync(text);
+      case ['apk', final apk, final version, final code, final notes, final url, final out]:
+        File(out).writeAsStringSync(
+          apkReleaseText(
+            File(apk),
+            version: version,
+            code: int.parse(code),
+            notes: File(notes).readAsStringSync(),
+            url: Uri.parse(url),
+          ),
+        );
       case ['seal', final text, final signature, final key, final out]:
         final signed = File(text).readAsStringSync();
         final feed = feedText(signed: signed, signature: signature);
